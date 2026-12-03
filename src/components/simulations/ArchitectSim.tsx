@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Compass, Grid, RotateCcw, Sun } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { Compass, Grid, RotateCcw, Sun } from 'lucide-react';
 import type { SimulationCompletionPayload } from '../../types/career';
+import SimResultBanner from './SimResultBanner';
 
 type ZoneType = 'empty' | 'atrium' | 'studio' | 'lab' | 'utility' | 'column';
 
@@ -57,7 +58,7 @@ const COLS = 6;
 const CELL_SQM = 16; // 4m x 4m structural bay = 16 m²
 
 const ZONE_META: Record<ZoneType, { label: string; short: string; cellClass: string }> = {
-  empty: { label: 'Open Site', short: '·', cellClass: 'bg-slate-50 border-slate-200 text-slate-400' },
+  empty: { label: 'Open Site', short: '·', cellClass: 'bg-slate-50 border-slate-200 text-slate-600' },
   atrium: { label: 'Entry Atrium', short: 'ATR', cellClass: 'bg-sky-50 border-sky-300 text-sky-900' },
   studio: { label: 'Studio / Exam', short: 'STU', cellClass: 'bg-amber-50 border-amber-300 text-amber-900' },
   lab: { label: 'Lab / Workshop', short: 'LAB', cellClass: 'bg-emerald-50 border-emerald-300 text-emerald-900' },
@@ -80,6 +81,10 @@ export default function ArchitectSim({ onComplete, initialLevel = 1 }: Architect
   const [submitted, setSubmitted] = useState(false);
   const [lastScore, setLastScore] = useState<number | null>(null);
   const [startTime, setStartTime] = useState(() => Date.now());
+  const [activeCell, setActiveCell] = useState<[number, number]>([0, 0]);
+  const cellRefs = useRef<(HTMLButtonElement | null)[][]>(
+    Array.from({ length: ROWS }, () => Array.from({ length: COLS }, () => null))
+  );
 
   const brief = BRIEFS[briefIdx];
 
@@ -93,12 +98,47 @@ export default function ArchitectSim({ onComplete, initialLevel = 1 }: Architect
   };
 
   const paintCell = (r: number, c: number) => {
+    setActiveCell([r, c]);
     if (submitted) return;
     setGrid((prev) =>
       prev.map((row, ri) =>
         ri === r ? row.map((cell, ci) => (ci === c ? (cell === brush ? 'empty' : brush) : cell)) : row
       )
     );
+  };
+
+  const handleGridKeyDown = (e: React.KeyboardEvent, r: number, c: number) => {
+    let nr = r;
+    let nc = c;
+    let handled = true;
+
+    if (e.key === 'ArrowRight') nc = Math.min(COLS - 1, c + 1);
+    else if (e.key === 'ArrowLeft') nc = Math.max(0, c - 1);
+    else if (e.key === 'ArrowDown') nr = Math.min(ROWS - 1, r + 1);
+    else if (e.key === 'ArrowUp') nr = Math.max(0, r - 1);
+    else if (e.key === 'Home') {
+      if (e.ctrlKey) {
+        nr = 0;
+        nc = 0;
+      } else {
+        nc = 0;
+      }
+    } else if (e.key === 'End') {
+      if (e.ctrlKey) {
+        nr = ROWS - 1;
+        nc = COLS - 1;
+      } else {
+        nc = COLS - 1;
+      }
+    } else {
+      handled = false;
+    }
+
+    if (handled) {
+      e.preventDefault();
+      setActiveCell([nr, nc]);
+      cellRefs.current[nr]?.[nc]?.focus();
+    }
   };
 
   const toggleSouthWindow = (col: number) => {
@@ -233,23 +273,24 @@ export default function ArchitectSim({ onComplete, initialLevel = 1 }: Architect
       <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div>
-            <p className="text-xs font-medium text-slate-500">
+            <p className="text-xs font-medium text-slate-600">
               4m × 4m Structural Bay Grid (16 m² per bay)
             </p>
             <h3 className="text-lg font-semibold text-slate-900 mt-0.5">
               {brief.title}
             </h3>
           </div>
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg" role="group" aria-label="Select architectural brief">
             {BRIEFS.map((b, idx) => (
               <button
                 key={b.level}
                 type="button"
+                aria-pressed={idx === briefIdx}
                 onClick={() => resetDesign(idx)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   idx === briefIdx
                     ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
                 Brief {b.level}
@@ -261,18 +302,19 @@ export default function ArchitectSim({ onComplete, initialLevel = 1 }: Architect
         <p className="text-sm text-slate-700 mt-3 leading-relaxed">{brief.description}</p>
 
         {/* Zone Brush Toolbar */}
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Room brush selector">
           {(Object.keys(ZONE_META) as ZoneType[])
             .filter((k) => k !== 'empty')
             .map((zone) => (
               <button
                 key={zone}
                 type="button"
+                aria-pressed={brush === zone}
                 onClick={() => setBrush(zone)}
                 className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                   brush === zone
-                    ? 'border-sky-600 bg-sky-50 text-sky-900'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                    ? 'border-sky-700 bg-sky-50 text-sky-900'
+                    : 'border-slate-300 bg-white text-slate-800 hover:border-slate-400'
                 }`}
               >
                 {ZONE_META[zone].label}
@@ -282,36 +324,53 @@ export default function ArchitectSim({ onComplete, initialLevel = 1 }: Architect
 
         {/* Interactive Floorplan Drafting Board */}
         <div className="mt-4 workbench-grid p-4 rounded-xl border border-slate-200">
-          <div className="flex items-center justify-between text-xs font-mono text-slate-500 mb-2">
+          <div className="flex items-center justify-between text-xs font-mono text-slate-600 mb-2">
             <span className="flex items-center gap-1.5">
-              <Compass className="w-3.5 h-3.5" /> NORTH ELEVATION
+              <Compass className="w-3.5 h-3.5" aria-hidden="true" /> NORTH ELEVATION
             </span>
             <span className="tabular-nums">Total Floor Area: {analysis.totalAreaSqm} m²</span>
           </div>
 
-          <div className="grid grid-cols-6 gap-2">
-            {grid.map((row, r) =>
-              row.map((cell, c) => (
-                <button
-                  key={`${r}-${c}`}
-                  type="button"
-                  onClick={() => paintCell(r, c)}
-                  className={`h-16 rounded-lg border-2 flex flex-col items-center justify-center transition-transform active:scale-95 ${ZONE_META[cell].cellClass}`}
-                >
-                  <span className="text-xs font-mono font-semibold">{ZONE_META[cell].short}</span>
-                  <span className="text-[11px] opacity-75 tabular-nums">
-                    {cell === 'column' ? 'Beam' : cell === 'empty' ? '' : '16m²'}
-                  </span>
-                </button>
-              ))
-            )}
+          <div className="space-y-2" role="grid" aria-label="4 by 6 architectural floorplan grid">
+            {grid.map((row, r) => (
+              <div key={r} role="row" className="grid grid-cols-6 gap-2">
+                {row.map((cell, c) => {
+                  const isActive = activeCell[0] === r && activeCell[1] === c;
+                  return (
+                    <button
+                      key={`${r}-${c}`}
+                      ref={(el) => {
+                        if (!cellRefs.current[r]) cellRefs.current[r] = [];
+                        cellRefs.current[r][c] = el;
+                      }}
+                      type="button"
+                      role="gridcell"
+                      tabIndex={isActive ? 0 : -1}
+                      aria-label={`Row ${r + 1} Column ${c + 1}: ${ZONE_META[cell].label}`}
+                      onKeyDown={(e) => handleGridKeyDown(e, r, c)}
+                      onFocus={() => setActiveCell([r, c])}
+                      onClick={() => paintCell(r, c)}
+                      className={`h-16 rounded-lg border-2 flex flex-col items-center justify-center transition-transform active:scale-95 ${ZONE_META[cell].cellClass}`}
+                    >
+                      <span className="text-xs font-mono font-semibold">{ZONE_META[cell].short}</span>
+                      <span className="text-[11px] opacity-90 tabular-nums">
+                        {cell === 'column' ? 'Beam' : cell === 'empty' ? '' : '16m²'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </div>
+          <p className="mt-2 text-[11px] text-slate-600">
+            Keyboard tip: Use Arrow keys to move across floorplan bays and Space or Enter to place the selected room.
+          </p>
 
           {/* South Glazing Wall Bar */}
           <div className="mt-3 pt-3 border-t border-slate-300/70">
-            <div className="flex items-center justify-between text-xs text-slate-600 mb-2">
+            <div className="flex items-center justify-between text-xs text-slate-700 mb-2">
               <span className="flex items-center gap-1.5 font-medium">
-                <Sun className="w-3.5 h-3.5 text-amber-600" />
+                <Sun className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
                 Click South Wall Bays to Install Daylight Windows
               </span>
               <span className="font-mono tabular-nums">
@@ -323,11 +382,13 @@ export default function ArchitectSim({ onComplete, initialLevel = 1 }: Architect
                 <button
                   key={col}
                   type="button"
+                  aria-pressed={hasWin}
+                  aria-label={`South bay ${col + 1}: ${hasWin ? 'Glazing window' : 'Solid wall'}`}
                   onClick={() => toggleSouthWindow(col)}
                   className={`py-1.5 rounded-md border text-xs font-mono transition-colors ${
                     hasWin
-                      ? 'bg-amber-100 border-amber-400 text-amber-900 font-semibold'
-                      : 'bg-white border-slate-300 text-slate-500 hover:border-slate-400'
+                      ? 'bg-amber-100 border-amber-500 text-amber-950 font-semibold'
+                      : 'bg-white border-slate-300 text-slate-700 hover:border-slate-400'
                   }`}
                 >
                   {hasWin ? 'Glazing' : 'Wall'}
@@ -342,7 +403,7 @@ export default function ArchitectSim({ onComplete, initialLevel = 1 }: Architect
       <div className="lg:col-span-4 flex flex-col gap-5">
         <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
           <div className="flex items-center gap-2">
-            <Grid className="w-4 h-4 text-sky-600" />
+            <Grid className="w-4 h-4 text-sky-700" aria-hidden="true" />
             <h4 className="text-sm font-semibold text-slate-900">Design & Structural Checks</h4>
           </div>
 
@@ -354,7 +415,7 @@ export default function ArchitectSim({ onComplete, initialLevel = 1 }: Architect
               return (
                 <div key={k} className="flex items-center justify-between py-1.5 border-b border-slate-100">
                   <span className="text-slate-700 font-medium">{ZONE_META[k].label}</span>
-                  <span className={`font-mono tabular-nums font-semibold ${ok ? 'text-emerald-700' : 'text-slate-600'}`}>
+                  <span className={`font-mono tabular-nums font-semibold ${ok ? 'text-emerald-800' : 'text-slate-700'}`}>
                     {ok ? 'OK · ' : ''}{cur} / {req} bays
                   </span>
                 </div>
@@ -363,21 +424,21 @@ export default function ArchitectSim({ onComplete, initialLevel = 1 }: Architect
 
             <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
               <span className="text-slate-700 font-medium">South Daylight Glazing</span>
-              <span className={`font-mono tabular-nums font-semibold ${analysis.daylightOk ? 'text-emerald-700' : 'text-amber-700'}`}>
+              <span className={`font-mono tabular-nums font-semibold ${analysis.daylightOk ? 'text-emerald-800' : 'text-amber-800'}`}>
                 {analysis.daylightOk ? 'PASS · ' : ''}{analysis.activeSouthWindows} / {brief.minSouthWindows}
               </span>
             </div>
 
             <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
               <span className="text-slate-700 font-medium">Max Unsupported Span</span>
-              <span className={`font-mono tabular-nums font-semibold ${analysis.spanOk ? 'text-emerald-700' : 'text-rose-700'}`}>
+              <span className={`font-mono tabular-nums font-semibold ${analysis.spanOk ? 'text-emerald-800' : 'text-rose-800'}`}>
                 {analysis.maxSpan} / ≤{brief.maxUnsupportedSpan} bays
               </span>
             </div>
 
             <div className="flex items-center justify-between py-1.5">
               <span className="text-slate-700 font-medium">Room Circulation</span>
-              <span className={`font-mono font-semibold ${analysis.connected && analysis.occupiedCount > 0 ? 'text-emerald-700' : 'text-amber-700'}`}>
+              <span className={`font-mono font-semibold ${analysis.connected && analysis.occupiedCount > 0 ? 'text-emerald-800' : 'text-amber-800'}`}>
                 {analysis.occupiedCount === 0 ? 'Empty' : analysis.connected ? 'CONNECTED' : 'ISOLATED ZONE'}
               </span>
             </div>
@@ -389,7 +450,7 @@ export default function ArchitectSim({ onComplete, initialLevel = 1 }: Architect
                 type="button"
                 disabled={analysis.occupiedCount === 0}
                 onClick={handleVerify}
-                className="flex-1 px-4 py-2.5 text-sm font-medium rounded-lg bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-45 transition-colors whitespace-nowrap"
+                className="flex-1 px-4 py-2.5 text-sm font-medium rounded-lg bg-sky-700 text-white hover:bg-sky-800 disabled:opacity-45 transition-colors whitespace-nowrap"
               >
                 Submit Blueprint Review
               </button>
@@ -397,51 +458,21 @@ export default function ArchitectSim({ onComplete, initialLevel = 1 }: Architect
                 type="button"
                 onClick={() => resetDesign(briefIdx)}
                 aria-label="Clear floorplan"
-                className="p-2.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors"
+                className="p-2.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 transition-colors"
               >
-                <RotateCcw className="w-4 h-4" />
+                <RotateCcw className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           ) : (
-            <div
-              className={`p-4 rounded-lg border ${
-                (lastScore ?? 0) >= 80
-                  ? 'bg-emerald-50 border-emerald-200'
-                  : 'bg-amber-50 border-amber-200'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  {(lastScore ?? 0) >= 80 ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                  ) : (
-                    <AlertTriangle className="w-4 h-4 text-amber-700" />
-                  )}
-                  <span className="text-sm font-semibold text-slate-900">
-                    {(lastScore ?? 0) >= 80 ? 'PASS · Approved Plan' : 'REVISE · Check Spans/Glazing'}
-                  </span>
-                </div>
-                <span className="text-sm font-mono font-semibold tabular-nums">{lastScore}%</span>
-              </div>
-              <div className="mt-3 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => resetDesign(briefIdx)}
-                  className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
-                >
-                  Revise Plan
-                </button>
-                {briefIdx < BRIEFS.length - 1 && (
-                  <button
-                    type="button"
-                    onClick={() => resetDesign(briefIdx + 1)}
-                    className="px-3 py-1.5 text-xs font-medium rounded-md bg-slate-900 text-white hover:bg-slate-800"
-                  >
-                    Next Brief
-                  </button>
-                )}
-              </div>
-            </div>
+            <SimResultBanner
+              passed={(lastScore ?? 0) >= 80}
+              headline={(lastScore ?? 0) >= 80 ? 'PASS · Approved Plan' : 'REVISE · Check Spans/Glazing'}
+              score={lastScore ?? 0}
+              retryLabel="Revise Plan"
+              onRetry={() => resetDesign(briefIdx)}
+              nextLabel={briefIdx < BRIEFS.length - 1 ? 'Next Brief' : undefined}
+              onNext={briefIdx < BRIEFS.length - 1 ? () => resetDesign(briefIdx + 1) : undefined}
+            />
           )}
 
           <p className="pt-3 border-t border-slate-100 text-xs text-slate-600 leading-relaxed">

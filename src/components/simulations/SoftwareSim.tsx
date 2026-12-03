@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { AlertTriangle, CheckCircle2, Code2, Play, RotateCcw, StepForward } from 'lucide-react';
+import { Code2, Play, RotateCcw, StepForward } from 'lucide-react';
 import type { SimulationCompletionPayload } from '../../types/career';
+import SimResultBanner from './SimResultBanner';
 
 interface CodeBugTask {
   level: number;
@@ -217,19 +218,20 @@ export default function SoftwareSim({ onComplete, initialLevel = 1 }: SoftwareSi
       <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div>
-            <p className="text-xs font-medium text-slate-500">Interactive Debugger & Test Runner</p>
+            <p className="text-xs font-medium text-slate-600">Interactive Debugger & Test Runner</p>
             <h3 className="text-lg font-semibold text-slate-900 mt-0.5">{task.title}</h3>
           </div>
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg" role="group" aria-label="Select coding ticket">
             {TASKS.map((t, idx) => (
               <button
                 key={t.level}
                 type="button"
+                aria-pressed={idx === taskIdx}
                 onClick={() => resetTask(idx)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   idx === taskIdx
                     ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
                 Ticket {t.level}
@@ -244,7 +246,7 @@ export default function SoftwareSim({ onComplete, initialLevel = 1 }: SoftwareSi
         <div className="bg-slate-900 rounded-xl border border-slate-800 overflow-hidden">
           <div className="flex items-center justify-between px-4 py-2.5 bg-slate-950 border-b border-slate-800">
             <span className="text-xs font-mono text-slate-300 flex items-center gap-2">
-              <Code2 className="w-3.5 h-3.5 text-sky-400" />
+              <Code2 className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
               execution-trace.ts
             </span>
             <button
@@ -252,7 +254,7 @@ export default function SoftwareSim({ onComplete, initialLevel = 1 }: SoftwareSi
               onClick={() => setStepIdx((prev) => (prev + 1) % task.traceSteps.length)}
               className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded bg-slate-800 text-slate-100 hover:bg-slate-700 transition-colors"
             >
-              <StepForward className="w-3.5 h-3.5" />
+              <StepForward className="w-3.5 h-3.5" aria-hidden="true" />
               Step Execution ({stepIdx + 1}/{task.traceSteps.length})
             </button>
           </div>
@@ -274,12 +276,12 @@ export default function SoftwareSim({ onComplete, initialLevel = 1 }: SoftwareSi
                       : 'text-slate-300'
                   }`}
                 >
-                  <span className="w-5 text-right text-slate-500 select-none tabular-nums">
+                  <span className="w-5 text-right text-slate-400 select-none tabular-nums">
                     {idx + 1}
                   </span>
                   <span className="whitespace-pre">{displayLine}</span>
                   {isBugLine && (
-                    <span className="ml-auto text-[11px] font-sans px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 shrink-0">
+                    <span className="ml-auto text-[11px] font-sans px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 shrink-0">
                       {chosenOption ? 'Patched' : 'Suspect line'}
                     </span>
                   )}
@@ -292,13 +294,13 @@ export default function SoftwareSim({ onComplete, initialLevel = 1 }: SoftwareSi
           <div className="px-4 py-3 bg-slate-950 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-4 text-xs font-mono">
               {Object.entries(trace.vars).map(([k, v]) => (
-                <div key={k} className="text-slate-300">
-                  <span className="text-slate-500">{k}: </span>
+                <div key={k} className="text-slate-200">
+                  <span className="text-slate-400">{k}: </span>
                   <span className="text-sky-300 font-semibold">{v}</span>
                 </div>
               ))}
             </div>
-            <span className="text-xs text-slate-400">{trace.note}</span>
+            <span className="text-xs text-slate-300">{trace.note}</span>
           </div>
         </div>
 
@@ -307,12 +309,15 @@ export default function SoftwareSim({ onComplete, initialLevel = 1 }: SoftwareSi
           <h4 className="text-xs font-semibold text-slate-700 mb-2">Automated Unit Test Suite</h4>
           <div className="border border-slate-200 rounded-lg overflow-hidden">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <caption className="sr-only">
+                Automated unit test cases with input, expected output, and pass or fail status
+              </caption>
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700">
                 <tr>
-                  <th className="py-2 px-3 font-medium">Test Case</th>
-                  <th className="py-2 px-3 font-medium">Input</th>
-                  <th className="py-2 px-3 font-medium">Expected</th>
-                  <th className="py-2 px-3 font-medium text-right">Status</th>
+                  <th scope="col" className="py-2 px-3 font-medium">Test Case</th>
+                  <th scope="col" className="py-2 px-3 font-medium">Input</th>
+                  <th scope="col" className="py-2 px-3 font-medium">Expected</th>
+                  <th scope="col" className="py-2 px-3 font-medium text-right">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -326,12 +331,12 @@ export default function SoftwareSim({ onComplete, initialLevel = 1 }: SoftwareSi
                       <td className="py-2 px-3 text-right font-mono font-semibold">
                         {submitted ? (
                           isPassing ? (
-                            <span className="text-emerald-700">PASS</span>
+                            <span className="text-emerald-800">PASS</span>
                           ) : (
-                            <span className="text-rose-700">FAIL (got {tc.buggyOutput})</span>
+                            <span className="text-rose-800">FAIL (got {tc.buggyOutput})</span>
                           )
                         ) : (
-                          <span className="text-slate-400">
+                          <span className="text-slate-700">
                             {tc.expected === tc.buggyOutput ? 'OK' : 'FAILING'}
                           </span>
                         )}
@@ -352,17 +357,18 @@ export default function SoftwareSim({ onComplete, initialLevel = 1 }: SoftwareSi
             Select Patch for Line {task.bugLineIndex + 1}
           </h4>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2.5" role="group" aria-label={`Patch options for line ${task.bugLineIndex + 1}`}>
             {task.patchOptions.map((opt) => (
               <button
                 key={opt.id}
                 type="button"
+                aria-pressed={selectedPatch === opt.id}
                 disabled={submitted}
                 onClick={() => setSelectedPatch(opt.id)}
                 className={`w-full text-left p-3 rounded-lg border font-mono text-xs transition-colors ${
                   selectedPatch === opt.id
-                    ? 'border-sky-600 bg-sky-50 text-slate-900'
-                    : 'border-slate-200 bg-white hover:border-slate-300 text-slate-700'
+                    ? 'border-sky-700 bg-sky-50 text-slate-900'
+                    : 'border-slate-200 bg-white hover:border-slate-300 text-slate-800'
                 }`}
               >
                 {opt.code}
@@ -376,63 +382,31 @@ export default function SoftwareSim({ onComplete, initialLevel = 1 }: SoftwareSi
                 type="button"
                 disabled={!selectedPatch}
                 onClick={handleRunTests}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-45 transition-colors whitespace-nowrap"
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg bg-sky-700 text-white hover:bg-sky-800 disabled:opacity-45 transition-colors whitespace-nowrap"
               >
-                <Play className="w-4 h-4" />
+                <Play className="w-4 h-4" aria-hidden="true" />
                 Run Test Suite
               </button>
               <button
                 type="button"
                 onClick={() => resetTask(taskIdx)}
                 aria-label="Reset task"
-                className="p-2.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                className="p-2.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
               >
-                <RotateCcw className="w-4 h-4" />
+                <RotateCcw className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           ) : (
-            <div
-              className={`p-4 rounded-lg border ${
-                passedAll
-                  ? 'bg-emerald-50 border-emerald-200'
-                  : 'bg-amber-50 border-amber-200'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  {passedAll ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                  ) : (
-                    <AlertTriangle className="w-4 h-4 text-amber-700" />
-                  )}
-                  <span className="text-sm font-semibold text-slate-900">
-                    {passedAll ? 'PASS · All Tests Green' : 'FAIL · Edge Case Broken'}
-                  </span>
-                </div>
-                <span className="text-sm font-mono font-semibold tabular-nums">{lastScore}%</span>
-              </div>
-              <p className="text-xs text-slate-700 mt-2 leading-relaxed">
-                {chosenOption?.explanation}
-              </p>
-              <div className="mt-3 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => resetTask(taskIdx)}
-                  className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
-                >
-                  Retry
-                </button>
-                {taskIdx < TASKS.length - 1 && (
-                  <button
-                    type="button"
-                    onClick={() => resetTask(taskIdx + 1)}
-                    className="px-3 py-1.5 text-xs font-medium rounded-md bg-slate-900 text-white hover:bg-slate-800"
-                  >
-                    Next Ticket
-                  </button>
-                )}
-              </div>
-            </div>
+            <SimResultBanner
+              passed={passedAll}
+              headline={passedAll ? 'PASS · All Tests Green' : 'FAIL · Edge Case Broken'}
+              score={lastScore ?? 0}
+              explanation={chosenOption?.explanation}
+              retryLabel="Retry"
+              onRetry={() => resetTask(taskIdx)}
+              nextLabel={taskIdx < TASKS.length - 1 ? 'Next Ticket' : undefined}
+              onNext={taskIdx < TASKS.length - 1 ? () => resetTask(taskIdx + 1) : undefined}
+            />
           )}
 
           <p className="pt-3 border-t border-slate-100 text-xs text-slate-600 leading-relaxed">

@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Dna, RotateCcw } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { Dna, RotateCcw } from 'lucide-react';
 import type { SimulationCompletionPayload } from '../../types/career';
+import SimResultBanner from './SimResultBanner';
 
 type RnaBase = 'A' | 'U' | 'C' | 'G';
 type DnaBase = 'A' | 'T' | 'C' | 'G';
@@ -74,6 +75,7 @@ export default function BiotechSim({ onComplete, initialLevel = 1 }: BiotechSimP
   const [submitted, setSubmitted] = useState(false);
   const [lastScore, setLastScore] = useState<number | null>(null);
   const [startTime, setStartTime] = useState(() => Date.now());
+  const baseRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const assay = ASSAYS[assayIdx];
 
@@ -86,6 +88,19 @@ export default function BiotechSim({ onComplete, initialLevel = 1 }: BiotechSimP
         return RNA_BASES[nextIdx];
       })
     );
+  };
+
+  const handleBaseKeyDown = (e: React.KeyboardEvent, idx: number) => {
+    let nextIdx: number | null = null;
+    if (e.key === 'ArrowRight') nextIdx = Math.min(assay.targetDna.length - 1, idx + 1);
+    else if (e.key === 'ArrowLeft') nextIdx = Math.max(0, idx - 1);
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = assay.targetDna.length - 1;
+
+    if (nextIdx !== null) {
+      e.preventDefault();
+      baseRefs.current[nextIdx]?.focus();
+    }
   };
 
   const resetAssay = (nextIdx = assayIdx) => {
@@ -146,19 +161,20 @@ export default function BiotechSim({ onComplete, initialLevel = 1 }: BiotechSimP
       <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div>
-            <p className="text-xs font-medium text-slate-500">CRISPR Sequence Aligner & Bioreactor</p>
+            <p className="text-xs font-medium text-slate-600">CRISPR Sequence Aligner & Bioreactor</p>
             <h3 className="text-lg font-semibold text-slate-900 mt-0.5">{assay.title}</h3>
           </div>
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg" role="group" aria-label="Select biotech assay">
             {ASSAYS.map((a, idx) => (
               <button
                 key={a.level}
                 type="button"
+                aria-pressed={idx === assayIdx}
                 onClick={() => resetAssay(idx)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   idx === assayIdx
                     ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
                 Assay {a.level}
@@ -180,7 +196,7 @@ export default function BiotechSim({ onComplete, initialLevel = 1 }: BiotechSimP
             </span>
           </div>
 
-          <div className="grid grid-cols-8 gap-2">
+          <div className="grid grid-cols-4 sm:grid-cols-8 gap-2" role="group" aria-label="8-base guide RNA sequence editor">
             {assay.targetDna.map((dnaBase, i) => {
               const rnaBase = grna[i];
               const isMatch = COMPLEMENT[dnaBase] === rnaBase;
@@ -189,14 +205,26 @@ export default function BiotechSim({ onComplete, initialLevel = 1 }: BiotechSimP
                   <div className="w-full py-2 rounded-md bg-slate-800 text-white text-center font-mono text-sm font-semibold">
                     {dnaBase}
                   </div>
-                  <div className={`h-3 w-0.5 ${isMatch ? 'bg-emerald-500' : 'bg-rose-400'}`} />
+                  <div
+                    className={`text-[11px] font-mono font-bold px-1.5 py-0.5 rounded ${
+                      isMatch ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-700'
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {isMatch ? '✓ OK' : '·'}
+                  </div>
                   <button
+                    ref={(el) => {
+                      baseRefs.current[i] = el;
+                    }}
                     type="button"
+                    aria-label={`Position ${i + 1}, DNA ${dnaBase}, paired RNA ${rnaBase}, ${isMatch ? 'matched' : 'unpaired'}. Click to cycle base`}
+                    onKeyDown={(e) => handleBaseKeyDown(e, i)}
                     onClick={() => cycleBase(i)}
                     className={`w-full py-2 rounded-md border-2 font-mono text-sm font-semibold transition-colors ${
                       isMatch
-                        ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
-                        : 'bg-white border-slate-300 text-slate-800 hover:border-sky-500'
+                        ? 'bg-emerald-50 border-emerald-700 text-emerald-900'
+                        : 'bg-white border-slate-300 text-slate-800 hover:border-sky-700'
                     }`}
                   >
                     {rnaBase}
@@ -205,6 +233,9 @@ export default function BiotechSim({ onComplete, initialLevel = 1 }: BiotechSimP
               );
             })}
           </div>
+          <p className="mt-2.5 text-[11px] text-slate-600">
+            Keyboard tip: Use Left/Right arrows to step across positions 1–8 and Space or Enter to change the RNA base.
+          </p>
         </div>
 
         {/* Part 2: Bioreactor Kinetics Controls */}
@@ -219,10 +250,11 @@ export default function BiotechSim({ onComplete, initialLevel = 1 }: BiotechSimP
               min={20}
               max={88}
               value={tempC}
+              aria-valuetext={`${tempC} degrees Celsius`}
               onChange={(e) => { setTempC(Number(e.target.value)); setSubmitted(false); }}
-              className="w-full accent-sky-600"
+              className="w-full accent-sky-700"
             />
-            <div className="text-[11px] text-slate-500 mt-1">
+            <div className="text-[11px] text-slate-600 mt-1">
               Denaturation threshold: {assay.denatureTempC}°C
             </div>
           </label>
@@ -238,10 +270,11 @@ export default function BiotechSim({ onComplete, initialLevel = 1 }: BiotechSimP
               max={9.5}
               step={0.1}
               value={ph}
+              aria-valuetext={`pH ${ph.toFixed(1)}`}
               onChange={(e) => { setPh(Number(e.target.value)); setSubmitted(false); }}
-              className="w-full accent-sky-600"
+              className="w-full accent-sky-700"
             />
-            <div className="text-[11px] text-slate-500 mt-1">
+            <div className="text-[11px] text-slate-600 mt-1">
               Watch active protein yield respond to acidity
             </div>
           </label>
@@ -252,7 +285,7 @@ export default function BiotechSim({ onComplete, initialLevel = 1 }: BiotechSimP
       <div className="lg:col-span-4 flex flex-col gap-5">
         <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
           <div className="flex items-center gap-2">
-            <Dna className="w-4 h-4 text-sky-600" />
+            <Dna className="w-4 h-4 text-sky-700" aria-hidden="true" />
             <h4 className="text-sm font-semibold text-slate-900">Bioreactor Telemetry</h4>
           </div>
 
@@ -260,13 +293,20 @@ export default function BiotechSim({ onComplete, initialLevel = 1 }: BiotechSimP
             <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
               <div className="flex justify-between mb-1.5">
                 <span className="text-slate-600">gRNA Complementarity</span>
-                <span className={`font-mono tabular-nums font-semibold ${metrics.seqOk ? 'text-emerald-700' : 'text-slate-900'}`}>
+                <span className={`font-mono tabular-nums font-semibold ${metrics.seqOk ? 'text-emerald-800' : 'text-slate-900'}`}>
                   {metrics.pairingPct}%
                 </span>
               </div>
-              <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+              <div
+                className="w-full h-2 bg-slate-200 rounded-full overflow-hidden"
+                role="progressbar"
+                aria-label="gRNA complementarity"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={metrics.pairingPct}
+              >
                 <div
-                  className={`h-full ${metrics.seqOk ? 'bg-emerald-600' : 'bg-sky-600'}`}
+                  className={`h-full ${metrics.seqOk ? 'bg-emerald-600' : 'bg-sky-700'}`}
                   style={{ width: `${metrics.pairingPct}%` }}
                 />
               </div>
@@ -275,13 +315,13 @@ export default function BiotechSim({ onComplete, initialLevel = 1 }: BiotechSimP
             <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
               <div className="flex justify-between mb-1.5">
                 <span className="text-slate-600">Protein Expression Yield</span>
-                <span className={`font-mono tabular-nums font-semibold ${metrics.denatured ? 'text-rose-700' : metrics.yieldOk ? 'text-emerald-700' : 'text-amber-700'}`}>
+                <span className={`font-mono tabular-nums font-semibold ${metrics.denatured ? 'text-rose-800' : metrics.yieldOk ? 'text-emerald-800' : 'text-amber-800'}`}>
                   {metrics.denatured ? 'DENATURED' : `${metrics.yieldPct}%`}
                 </span>
               </div>
               <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
                 <div
-                  className={`h-full ${metrics.denatured ? 'bg-rose-600' : metrics.yieldOk ? 'bg-emerald-600' : 'bg-amber-500'}`}
+                  className={`h-full ${metrics.denatured ? 'bg-rose-600' : metrics.yieldOk ? 'bg-emerald-600' : 'bg-amber-600'}`}
                   style={{ width: `${metrics.yieldPct}%` }}
                 />
               </div>
@@ -293,7 +333,7 @@ export default function BiotechSim({ onComplete, initialLevel = 1 }: BiotechSimP
               <button
                 type="button"
                 onClick={handleRunAssay}
-                className="flex-1 px-4 py-2.5 text-sm font-medium rounded-lg bg-sky-600 text-white hover:bg-sky-700 transition-colors whitespace-nowrap"
+                className="flex-1 px-4 py-2.5 text-sm font-medium rounded-lg bg-sky-700 text-white hover:bg-sky-800 transition-colors whitespace-nowrap"
               >
                 Harvest & Measure Yield
               </button>
@@ -301,49 +341,21 @@ export default function BiotechSim({ onComplete, initialLevel = 1 }: BiotechSimP
                 type="button"
                 onClick={() => resetAssay(assayIdx)}
                 aria-label="Reset assay"
-                className="p-2.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                className="p-2.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
               >
-                <RotateCcw className="w-4 h-4" />
+                <RotateCcw className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           ) : (
-            <div
-              className={`p-4 rounded-lg border ${
-                (lastScore ?? 0) >= 85 ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  {(lastScore ?? 0) >= 85 ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                  ) : (
-                    <AlertTriangle className="w-4 h-4 text-amber-700" />
-                  )}
-                  <span className="text-sm font-semibold text-slate-900">
-                    {(lastScore ?? 0) >= 85 ? 'PASS · High-Yield Batch' : 'OPTIMIZE · Check Sequence/pH'}
-                  </span>
-                </div>
-                <span className="text-sm font-mono font-semibold tabular-nums">{lastScore}%</span>
-              </div>
-              <div className="mt-3 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSubmitted(false)}
-                  className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
-                >
-                  Adjust Lab
-                </button>
-                {assayIdx < ASSAYS.length - 1 && (
-                  <button
-                    type="button"
-                    onClick={() => resetAssay(assayIdx + 1)}
-                    className="px-3 py-1.5 text-xs font-medium rounded-md bg-slate-900 text-white hover:bg-slate-800"
-                  >
-                    Next Assay
-                  </button>
-                )}
-              </div>
-            </div>
+            <SimResultBanner
+              passed={(lastScore ?? 0) >= 85}
+              headline={(lastScore ?? 0) >= 85 ? 'PASS · High-Yield Batch' : 'OPTIMIZE · Check Sequence/pH'}
+              score={lastScore ?? 0}
+              retryLabel="Adjust Lab"
+              onRetry={() => setSubmitted(false)}
+              nextLabel={assayIdx < ASSAYS.length - 1 ? 'Next Assay' : undefined}
+              onNext={assayIdx < ASSAYS.length - 1 ? () => resetAssay(assayIdx + 1) : undefined}
+            />
           )}
 
           <p className="pt-2 border-t border-slate-100 text-xs text-slate-600 leading-relaxed">

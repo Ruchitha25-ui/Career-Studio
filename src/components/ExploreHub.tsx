@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Search } from 'lucide-react';
 import { CAREERS } from '../data/careers';
+import { useAccessibility } from '../context/AccessibilityContext';
 import { useStudent } from '../context/StudentContext';
 import type { CareerDefinition, CareerId, SchoolSubject } from '../types/career';
 import { ALL_SUBJECTS, computeCareerMatches } from '../utils/alignment';
@@ -21,6 +22,8 @@ function CareerPhoto({ career }: { career: CareerDefinition }) {
           src={career.imageUrl}
           alt={`${career.title} workspace and tools`}
           referrerPolicy="no-referrer"
+          loading="lazy"
+          decoding="async"
           onError={() => setImgFailed(true)}
           className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
         />
@@ -40,9 +43,11 @@ export default function ExploreHub({
   onOpenSubjects,
 }: ExploreHubProps) {
   const { user, attempts, careerStats, guestFavoriteSubjects } = useStudent();
+  const { announce } = useAccessibility();
   const [subjectFilter, setSubjectFilter] = useState<'All' | SchoolSubject>('All');
   const [query, setQuery] = useState('');
   const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const hasFilteredRef = useRef(false);
 
   const favoriteSubjects = user?.favoriteSubjects ?? guestFavoriteSubjects;
   const matches = useMemo(
@@ -65,6 +70,15 @@ export default function ExploreHub({
     });
   }, [subjectFilter, query]);
 
+  useEffect(() => {
+    if (!hasFilteredRef.current) {
+      hasFilteredRef.current = true;
+      return;
+    }
+    const label = subjectFilter === 'All' ? 'all subjects' : subjectFilter;
+    announce(`Showing ${filteredCareers.length} of ${CAREERS.length} career studios for ${label}`);
+  }, [filteredCareers.length, subjectFilter, query, announce]);
+
   const topMatch = matches[0];
 
   return (
@@ -73,7 +87,7 @@ export default function ExploreHub({
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-7 lg:p-9 flex flex-col justify-between gap-6">
           <div className="space-y-3">
-            <p className="text-xs font-medium text-sky-700">
+            <p className="text-xs font-medium text-sky-800">
               For High School & Intermediate Students (Grades 9–12)
             </p>
             <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight text-balance leading-[1.15]">
@@ -88,15 +102,15 @@ export default function ExploreHub({
             <button
               type="button"
               onClick={() => onSelectCareer(topMatch.career.id)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-sky-600 text-white rounded-lg hover:bg-sky-700 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-sky-700 text-white rounded-lg hover:bg-sky-800 transition-colors whitespace-nowrap shrink-0"
             >
               <span>Try {topMatch.career.title} Lab</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={onOpenSubjects}
-              className="px-4 py-2.5 text-sm font-medium bg-white border border-slate-200 text-slate-800 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+              className="px-4 py-2.5 text-sm font-medium bg-white border border-slate-300 text-slate-800 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
             >
               Pick by School Subject
             </button>
@@ -104,7 +118,7 @@ export default function ExploreHub({
               <button
                 type="button"
                 onClick={onOpenDashboard}
-                className="px-4 py-2.5 text-sm font-medium text-sky-700 hover:text-sky-800 transition-colors whitespace-nowrap shrink-0"
+                className="px-4 py-2.5 text-sm font-medium text-sky-800 hover:text-sky-900 transition-colors whitespace-nowrap shrink-0"
               >
                 See My Match ({topMatch.alignmentScore}%)
               </button>
@@ -118,6 +132,8 @@ export default function ExploreHub({
               src="/src/assets/images/hero_career_workbench_1796302696884.jpg"
               alt="Precision career workbench with blueprints, stethoscope, silicon wafer, and multimeter"
               referrerPolicy="no-referrer"
+              decoding="async"
+              fetchPriority="high"
               onError={() => setHeroImgFailed(true)}
               className="w-full h-full lg:h-full object-cover"
             />
@@ -133,9 +149,9 @@ export default function ExploreHub({
       </section>
 
       {/* 3-Step Start Guide */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <section aria-label="How Career Studio works" className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white border border-slate-200 rounded-xl p-5 flex items-start gap-3.5">
-          <span className="w-7 h-7 rounded-full bg-sky-600 text-white text-xs font-mono font-bold flex items-center justify-center shrink-0">
+          <span aria-hidden="true" className="w-7 h-7 rounded-full bg-sky-700 text-white text-xs font-mono font-bold flex items-center justify-center shrink-0">
             1
           </span>
           <div>
@@ -147,7 +163,7 @@ export default function ExploreHub({
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-5 flex items-start gap-3.5">
-          <span className="w-7 h-7 rounded-full bg-sky-600 text-white text-xs font-mono font-bold flex items-center justify-center shrink-0">
+          <span aria-hidden="true" className="w-7 h-7 rounded-full bg-sky-700 text-white text-xs font-mono font-bold flex items-center justify-center shrink-0">
             2
           </span>
           <div>
@@ -159,7 +175,7 @@ export default function ExploreHub({
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-5 flex items-start gap-3.5">
-          <span className="w-7 h-7 rounded-full bg-sky-600 text-white text-xs font-mono font-bold flex items-center justify-center shrink-0">
+          <span aria-hidden="true" className="w-7 h-7 rounded-full bg-sky-700 text-white text-xs font-mono font-bold flex items-center justify-center shrink-0">
             3
           </span>
           <div>
@@ -183,25 +199,26 @@ export default function ExploreHub({
 
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-600 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search jobs or subjects..."
                 aria-label="Search jobs or subjects"
-                className="pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-sky-600 w-52"
+                className="pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-sky-700 w-52"
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg">
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg" role="group" aria-label="Filter careers by school subject">
               <button
                 type="button"
+                aria-pressed={subjectFilter === 'All'}
                 onClick={() => setSubjectFilter('All')}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   subjectFilter === 'All'
                     ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
                 All Jobs
@@ -210,11 +227,12 @@ export default function ExploreHub({
                 <button
                   key={subj}
                   type="button"
+                  aria-pressed={subjectFilter === subj}
                   onClick={() => setSubjectFilter(subj)}
                   className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                     subjectFilter === subj
                       ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
+                      : 'text-slate-700 hover:text-slate-900'
                   }`}
                 >
                   {subj}
@@ -250,7 +268,7 @@ export default function ExploreHub({
                   <div>
                     <CareerPhoto career={career} />
                     <div className="p-5 space-y-2">
-                      <div className="text-xs text-slate-500">
+                      <div className="text-xs text-slate-600">
                         Uses {career.primarySubjects.join(' & ')}
                       </div>
                       <h3 className="text-lg font-bold text-slate-900 leading-snug">
@@ -280,10 +298,11 @@ export default function ExploreHub({
                     <button
                       type="button"
                       onClick={() => onSelectCareer(career.id)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-slate-900 text-white rounded-lg hover:bg-sky-600 transition-colors whitespace-nowrap shrink-0"
+                      aria-label={`Try Lab: ${career.title}`}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-slate-900 text-white rounded-lg hover:bg-sky-700 transition-colors whitespace-nowrap shrink-0"
                     >
                       <span>Try Lab</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 </article>

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Gauge, RotateCcw, Zap } from 'lucide-react';
+import { Gauge, RotateCcw, Zap } from 'lucide-react';
 import type { SimulationCompletionPayload } from '../../types/career';
+import SimResultBanner from './SimResultBanner';
 
 interface ApplianceLoad {
   id: string;
@@ -183,19 +184,20 @@ export default function ElectricianSim({ onComplete, initialLevel = 1 }: Electri
       <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div>
-            <p className="text-xs font-medium text-slate-500">120V AC Panel & Multimeter Lab</p>
+            <p className="text-xs font-medium text-slate-600">120V AC Panel & Multimeter Lab</p>
             <h3 className="text-lg font-semibold text-slate-900 mt-0.5">{job.title}</h3>
           </div>
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg" role="group" aria-label="Select electrical job">
             {JOBS.map((j, idx) => (
               <button
                 key={j.level}
                 type="button"
+                aria-pressed={idx === jobIdx}
                 onClick={() => resetJob(idx)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   idx === jobIdx
                     ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
                 Job {j.level}
@@ -214,21 +216,23 @@ export default function ElectricianSim({ onComplete, initialLevel = 1 }: Electri
               Select how outlets are wired from each circuit breaker
             </div>
           </div>
-          <div className="flex items-center gap-1 p-1 bg-white border border-slate-200 rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-white border border-slate-200 rounded-lg" role="group" aria-label="Branch wiring topology">
             <button
               type="button"
+              aria-pressed={topology === 'parallel'}
               onClick={() => { setTopology('parallel'); setSubmitted(false); }}
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
-                topology === 'parallel' ? 'bg-sky-600 text-white' : 'text-slate-700 hover:bg-slate-50'
+                topology === 'parallel' ? 'bg-sky-700 text-white' : 'text-slate-800 hover:bg-slate-50'
               }`}
             >
               Parallel Bus (Full 120V)
             </button>
             <button
               type="button"
+              aria-pressed={topology === 'series'}
               onClick={() => { setTopology('series'); setSubmitted(false); }}
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
-                topology === 'series' ? 'bg-amber-600 text-white' : 'text-slate-700 hover:bg-slate-50'
+                topology === 'series' ? 'bg-amber-700 text-white' : 'text-slate-800 hover:bg-slate-50'
               }`}
             >
               Series Chain (Voltage Drops)
@@ -251,15 +255,16 @@ export default function ElectricianSim({ onComplete, initialLevel = 1 }: Electri
               >
                 <div>
                   <div className="text-sm font-medium text-slate-900">{load.name}</div>
-                  <div className="text-xs font-mono text-slate-500 tabular-nums">
+                  <div className="text-xs font-mono text-slate-600 tabular-nums">
                     Draws {amps} A @ {job.voltage} V
                   </div>
                 </div>
-                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg" role="group" aria-label={`Breaker assignment for ${load.name}`}>
                   {(['A', 'B'] as const).map((b) => (
                     <button
                       key={b}
                       type="button"
+                      aria-pressed={branch === b}
                       onClick={() => {
                         setAssignments((prev) => ({ ...prev, [load.id]: b }));
                         setSubmitted(false);
@@ -267,7 +272,7 @@ export default function ElectricianSim({ onComplete, initialLevel = 1 }: Electri
                       className={`px-3 py-1 text-xs font-mono font-medium rounded-md transition-colors ${
                         branch === b
                           ? 'bg-white text-slate-900 shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
+                          : 'text-slate-700 hover:text-slate-900'
                       }`}
                     >
                       Breaker {b}
@@ -284,15 +289,15 @@ export default function ElectricianSim({ onComplete, initialLevel = 1 }: Electri
       <div className="lg:col-span-4 flex flex-col gap-5">
         <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
           <div className="flex items-center gap-2">
-            <Gauge className="w-4 h-4 text-sky-600" />
+            <Gauge className="w-4 h-4 text-sky-700" aria-hidden="true" />
             <h4 className="text-sm font-semibold text-slate-900">Multimeter & Breaker Panel</h4>
           </div>
 
           <div className="bg-slate-900 text-slate-100 rounded-lg p-4 space-y-3 border border-slate-800">
             <div className="flex items-center justify-between text-xs border-b border-slate-800 pb-2">
-              <span className="text-slate-400">Outlet Voltage Probe</span>
-              <span className={`font-mono font-semibold tabular-nums ${metrics.topologyOk ? 'text-emerald-400' : 'text-amber-400'}`}>
-                {metrics.voltagePerOutlet} V AC
+              <span className="text-slate-300">Outlet Voltage Probe</span>
+              <span className={`font-mono font-semibold tabular-nums ${metrics.topologyOk ? 'text-emerald-300' : 'text-amber-300'}`}>
+                {metrics.voltagePerOutlet} V AC ({metrics.topologyOk ? 'NOMINAL' : 'DROP'})
               </span>
             </div>
 
@@ -321,9 +326,11 @@ export default function ElectricianSim({ onComplete, initialLevel = 1 }: Electri
                   <span className="text-xs font-medium text-slate-300">{br.label}</span>
                   <button
                     type="button"
+                    aria-pressed={br.enabled}
+                    aria-label={`${br.label} switch, currently ${br.enabled ? 'ON' : 'OFF'}`}
                     onClick={br.toggle}
                     className={`px-2 py-0.5 text-[11px] font-mono rounded ${
-                      br.enabled ? 'bg-sky-600 text-white' : 'bg-slate-700 text-slate-300'
+                      br.enabled ? 'bg-sky-700 text-white' : 'bg-slate-700 text-slate-200'
                     }`}
                   >
                     {br.enabled ? 'ON' : 'OFF'}
@@ -333,7 +340,7 @@ export default function ElectricianSim({ onComplete, initialLevel = 1 }: Electri
                   <span className={`text-lg font-mono font-semibold tabular-nums ${br.tripped ? 'text-rose-400' : br.ok ? 'text-emerald-400' : 'text-amber-300'}`}>
                     {br.amps} A
                   </span>
-                  <span className="text-[11px] font-mono text-slate-400 tabular-nums">
+                  <span className="text-[11px] font-mono text-slate-300 tabular-nums">
                     Safe ≤ {br.safe} A
                   </span>
                 </div>
@@ -355,58 +362,30 @@ export default function ElectricianSim({ onComplete, initialLevel = 1 }: Electri
               <button
                 type="button"
                 onClick={handleInspect}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg bg-sky-600 text-white hover:bg-sky-700 transition-colors whitespace-nowrap"
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg bg-sky-700 text-white hover:bg-sky-800 transition-colors whitespace-nowrap"
               >
-                <Zap className="w-4 h-4" />
+                <Zap className="w-4 h-4" aria-hidden="true" />
                 Run Safety Inspection
               </button>
               <button
                 type="button"
                 onClick={() => resetJob(jobIdx)}
                 aria-label="Reset panel"
-                className="p-2.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                className="p-2.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
               >
-                <RotateCcw className="w-4 h-4" />
+                <RotateCcw className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           ) : (
-            <div
-              className={`p-4 rounded-lg border ${
-                (lastScore ?? 0) >= 85 ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  {(lastScore ?? 0) >= 85 ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                  ) : (
-                    <AlertTriangle className="w-4 h-4 text-amber-700" />
-                  )}
-                  <span className="text-sm font-semibold text-slate-900">
-                    {(lastScore ?? 0) >= 85 ? 'PASS · Code Compliant' : 'REWIRE · Check Topology/Load'}
-                  </span>
-                </div>
-                <span className="text-sm font-mono font-semibold tabular-nums">{lastScore}%</span>
-              </div>
-              <div className="mt-3 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSubmitted(false)}
-                  className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
-                >
-                  Adjust Wiring
-                </button>
-                {jobIdx < JOBS.length - 1 && (
-                  <button
-                    type="button"
-                    onClick={() => resetJob(jobIdx + 1)}
-                    className="px-3 py-1.5 text-xs font-medium rounded-md bg-slate-900 text-white hover:bg-slate-800"
-                  >
-                    Next Job
-                  </button>
-                )}
-              </div>
-            </div>
+            <SimResultBanner
+              passed={(lastScore ?? 0) >= 85}
+              headline={(lastScore ?? 0) >= 85 ? 'PASS · Code Compliant' : 'REWIRE · Check Topology/Load'}
+              score={lastScore ?? 0}
+              retryLabel="Adjust Wiring"
+              onRetry={() => setSubmitted(false)}
+              nextLabel={jobIdx < JOBS.length - 1 ? 'Next Job' : undefined}
+              onNext={jobIdx < JOBS.length - 1 ? () => resetJob(jobIdx + 1) : undefined}
+            />
           )}
 
           <p className="pt-3 border-t border-slate-100 text-xs text-slate-600 leading-relaxed">

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { CAREERS, SCHOOL_SUBJECTS } from '../data/careers';
+import { useAccessibility } from '../context/AccessibilityContext';
 import { useStudent } from '../context/StudentContext';
 import type { CareerId, SchoolSubject } from '../types/career';
 
@@ -18,6 +19,8 @@ function SubjectPhoto({ src, name }: { src: string; name: string }) {
           src={src}
           alt={`${name} school laboratory equipment`}
           referrerPolicy="no-referrer"
+          loading="lazy"
+          decoding="async"
           onError={() => setFailed(true)}
           className="w-full h-full object-cover"
         />
@@ -32,20 +35,23 @@ function SubjectPhoto({ src, name }: { src: string; name: string }) {
 
 export default function SubjectsExplorer({ onSelectCareer }: SubjectsExplorerProps) {
   const { user, guestFavoriteSubjects, updateProfile } = useStudent();
+  const { announce } = useAccessibility();
   const activeSubjects = user?.favoriteSubjects ?? guestFavoriteSubjects;
 
   const toggleFavorite = async (subj: SchoolSubject) => {
-    const next = activeSubjects.includes(subj)
-      ? activeSubjects.filter((s) => s !== subj)
-      : [...activeSubjects, subj];
+    const isAdding = !activeSubjects.includes(subj);
+    const next = isAdding
+      ? [...activeSubjects, subj]
+      : activeSubjects.filter((s) => s !== subj);
     await updateProfile({ favoriteSubjects: next });
+    announce(`${subj} ${isAdding ? 'added to' : 'removed from'} favorite subjects`);
   };
 
   return (
     <div className="space-y-8">
       <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div className="space-y-1.5 max-w-2xl">
-          <p className="text-xs font-medium text-sky-700">Grades 9–12 & Intermediate Subjects</p>
+          <p className="text-xs font-medium text-sky-800">Grades 9–12 & Intermediate Subjects</p>
           <h1 className="text-2xl font-bold text-slate-900 text-balance">
             See Where Your School Subjects Lead
           </h1>
@@ -55,24 +61,25 @@ export default function SubjectsExplorer({ onSelectCareer }: SubjectsExplorerPro
         </div>
 
         <div className="space-y-2 shrink-0">
-          <div className="text-xs font-medium text-slate-700">
+          <div className="text-xs font-medium text-slate-800">
             Subjects You Like Most:
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Favorite school subjects">
             {SCHOOL_SUBJECTS.map((subj) => {
               const selected = activeSubjects.includes(subj.name);
               return (
                 <button
                   key={subj.name}
                   type="button"
+                  aria-pressed={selected}
                   onClick={() => toggleFavorite(subj.name)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
                     selected
-                      ? 'bg-sky-600 border-sky-600 text-white'
-                      : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                      ? 'bg-sky-700 border-sky-700 text-white'
+                      : 'bg-white border-slate-300 text-slate-800 hover:border-slate-400'
                   }`}
                 >
-                  {selected && <Check className="w-3.5 h-3.5" />}
+                  {selected && <Check className="w-3.5 h-3.5" aria-hidden="true" />}
                   <span>{subj.name}</span>
                 </button>
               );
@@ -103,17 +110,19 @@ export default function SubjectsExplorer({ onSelectCareer }: SubjectsExplorerPro
                       <h2 className="text-xl font-bold text-slate-900">{subj.name}</h2>
                       <button
                         type="button"
+                        aria-pressed={isFav}
+                        aria-label={`Mark ${subj.name} as favorite subject`}
                         onClick={() => toggleFavorite(subj.name)}
                         className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors ${
                           isFav
-                            ? 'bg-sky-50 border-sky-300 text-sky-800'
-                            : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
+                            ? 'bg-sky-50 border-sky-300 text-sky-900'
+                            : 'bg-white border-slate-300 text-slate-700 hover:border-slate-400'
                         }`}
                       >
                         {isFav ? 'Liked' : 'Mark Favorite'}
                       </button>
                     </div>
-                    <p className="text-xs font-medium text-slate-500 mt-0.5">{subj.focusLabel}</p>
+                    <p className="text-xs font-medium text-slate-600 mt-0.5">{subj.focusLabel}</p>
                     <p className="text-xs text-slate-600 mt-2 leading-relaxed">{subj.plainIntro}</p>
                   </div>
 
@@ -135,7 +144,7 @@ export default function SubjectsExplorer({ onSelectCareer }: SubjectsExplorerPro
                     <span className="text-xs font-semibold text-slate-700">
                       Careers Where You Use {subj.name}
                     </span>
-                    <span className="text-xs font-mono text-slate-500 tabular-nums">
+                    <span className="text-xs font-mono text-slate-600 tabular-nums">
                       {matchingCareers.length} career studio{matchingCareers.length === 1 ? '' : 's'}
                     </span>
                   </div>
@@ -151,7 +160,7 @@ export default function SubjectsExplorer({ onSelectCareer }: SubjectsExplorerPro
                           <div className="space-y-1.5">
                             <div className="flex items-center justify-between gap-2">
                               <h3 className="text-sm font-bold text-slate-900">{career.title}</h3>
-                              <span className="text-[11px] font-mono text-slate-500">
+                              <span className="text-[11px] font-mono text-slate-600">
                                 {conn?.gradeTag}
                               </span>
                             </div>
@@ -173,7 +182,7 @@ export default function SubjectsExplorer({ onSelectCareer }: SubjectsExplorerPro
                             className="inline-flex items-center justify-between px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-lg text-slate-900 hover:border-sky-500 transition-colors"
                           >
                             <span>Try {career.title} Lab</span>
-                            <ArrowRight className="w-3.5 h-3.5 text-sky-600" />
+                            <ArrowRight className="w-3.5 h-3.5 text-sky-700" aria-hidden="true" />
                           </button>
                         </div>
                       );

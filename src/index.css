@@ -23,6 +23,11 @@
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
+
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid #0369A1;
+    outline-offset: 2px;
+  }
 }
 
 .tabular-nums {
@@ -39,10 +44,45 @@
   text-wrap: balance;
 }
 
+/* User-toggled & OS Reduced Motion */
+.a11y-reduce-motion *,
+.a11y-reduce-motion *::before,
+.a11y-reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Scoped Token-Driven High Contrast Mode (preserves dark telemetry panels) */
+html.a11y-high-contrast,
+html.a11y-high-contrast body {
+  background-color: #FFFFFF;
+  color: #020617;
+}
+
+html.a11y-high-contrast :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #0284C7;
+  outline-offset: 2px;
+}
+
+html.a11y-high-contrast .workbench-grid {
+  background-color: #FFFFFF;
+  background-image: radial-gradient(#64748B 1px, transparent 1px);
+}
+
+html.a11y-high-contrast :where(.border-slate-100, .border-slate-200, .border-slate-300):not(.bg-slate-900, .bg-slate-950, .bg-slate-800, .bg-slate-900 *, .bg-slate-950 *, .bg-slate-800 *) {
+  border-color: #334155 !important;
+}
+
+html.a11y-high-contrast :where(.text-slate-500, .text-slate-600, .text-slate-700):not(.bg-slate-900, .bg-slate-950, .bg-slate-800, .bg-slate-900 *, .bg-slate-950 *, .bg-slate-800 *, .bg-sky-700, .bg-sky-700 *, .bg-slate-900 *) {
+  color: #0F172A !important;
 }

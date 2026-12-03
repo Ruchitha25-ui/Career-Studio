@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Rocket, RotateCcw } from 'lucide-react';
+import { Rocket, RotateCcw } from 'lucide-react';
 import type { SimulationCompletionPayload } from '../../types/career';
+import SimResultBanner from './SimResultBanner';
 
 interface FlightMission {
   level: number;
@@ -147,19 +148,20 @@ export default function AerospaceSim({ onComplete, initialLevel = 1 }: Aerospace
       <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div>
-            <p className="text-xs font-medium text-slate-500">Atmospheric Ascent & Trajectory Simulator</p>
+            <p className="text-xs font-medium text-slate-600">Atmospheric Ascent & Trajectory Simulator</p>
             <h3 className="text-lg font-semibold text-slate-900 mt-0.5">{mission.title}</h3>
           </div>
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg" role="group" aria-label="Select flight mission">
             {MISSIONS.map((m, idx) => (
               <button
                 key={m.level}
                 type="button"
+                aria-pressed={idx === missionIdx}
                 onClick={() => resetMission(idx)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   idx === missionIdx
                     ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
                 Mission {m.level}
@@ -172,7 +174,16 @@ export default function AerospaceSim({ onComplete, initialLevel = 1 }: Aerospace
 
         {/* Trajectory Canvas */}
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <svg viewBox="0 0 500 165" className="w-full h-44" aria-label="Rocket ascent trajectory">
+          <svg
+            viewBox="0 0 500 165"
+            className="w-full h-44"
+            role="img"
+            aria-labelledby="aero-traj-title aero-traj-desc"
+          >
+            <title id="aero-traj-title">Rocket Ascent Trajectory Plot</title>
+            <desc id="aero-traj-desc">
+              Target apogee band is {mission.targetApogeeMinKm} to {mission.targetApogeeMaxKm} kilometers. Current predicted apogee is {flight.apogeeKm} kilometers ({flight.apogeeOk ? 'inside target corridor' : 'outside target corridor'}), peak load {flight.peakG} G, Max-Q {flight.maxQKpa} kPa, downrange {flight.downrangeKm} km.
+            </desc>
             <rect
               x="20"
               y={flight.targetTopY}
@@ -199,26 +210,26 @@ export default function AerospaceSim({ onComplete, initialLevel = 1 }: Aerospace
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 pt-3 border-t border-slate-800 text-slate-100">
             <div>
-              <div className="text-xs text-slate-400">Peak Height (Apogee)</div>
-              <div className={`text-base font-mono font-semibold tabular-nums ${flight.apogeeOk ? 'text-emerald-400' : 'text-amber-300'}`}>
-                {flight.apogeeKm} km
+              <div className="text-xs text-slate-300">Peak Height (Apogee)</div>
+              <div className={`text-base font-mono font-semibold tabular-nums ${flight.apogeeOk ? 'text-emerald-300' : 'text-amber-300'}`}>
+                {flight.apogeeKm} km {flight.apogeeOk ? '● IN BAND' : '▲ OFF'}
               </div>
             </div>
             <div>
-              <div className="text-xs text-slate-400">Peak Gravity Load</div>
-              <div className={`text-base font-mono font-semibold tabular-nums ${flight.gOk ? 'text-emerald-400' : 'text-rose-400'}`}>
-                {flight.peakG} G
+              <div className="text-xs text-slate-300">Peak Gravity Load</div>
+              <div className={`text-base font-mono font-semibold tabular-nums ${flight.gOk ? 'text-emerald-300' : 'text-rose-300'}`}>
+                {flight.peakG} G {flight.gOk ? 'OK' : 'HIGH'}
               </div>
             </div>
             <div>
-              <div className="text-xs text-slate-400">Air Pressure (Max-Q)</div>
-              <div className={`text-base font-mono font-semibold tabular-nums ${flight.qOk ? 'text-emerald-400' : 'text-rose-400'}`}>
-                {flight.maxQKpa} kPa
+              <div className="text-xs text-slate-300">Air Pressure (Max-Q)</div>
+              <div className={`text-base font-mono font-semibold tabular-nums ${flight.qOk ? 'text-emerald-300' : 'text-rose-300'}`}>
+                {flight.maxQKpa} kPa {flight.qOk ? 'OK' : 'HIGH'}
               </div>
             </div>
             <div>
-              <div className="text-xs text-slate-400">Flight Distance</div>
-              <div className="text-base font-mono font-semibold tabular-nums text-slate-200">
+              <div className="text-xs text-slate-300">Flight Distance</div>
+              <div className="text-base font-mono font-semibold tabular-nums text-slate-100">
                 {flight.downrangeKm} km
               </div>
             </div>
@@ -238,8 +249,9 @@ export default function AerospaceSim({ onComplete, initialLevel = 1 }: Aerospace
               max={2.6}
               step={0.05}
               value={twr}
+              aria-valuetext={`${twr.toFixed(2)} thrust to weight ratio`}
               onChange={(e) => { setTwr(Number(e.target.value)); setSubmitted(false); }}
-              className="w-full accent-sky-600"
+              className="w-full accent-sky-700"
             />
           </label>
           <label className="block">
@@ -252,8 +264,9 @@ export default function AerospaceSim({ onComplete, initialLevel = 1 }: Aerospace
               min={40}
               max={86}
               value={fuelFraction}
+              aria-valuetext={`${fuelFraction} percent propellant`}
               onChange={(e) => { setFuelFraction(Number(e.target.value)); setSubmitted(false); }}
-              className="w-full accent-sky-600"
+              className="w-full accent-sky-700"
             />
           </label>
           <label className="block">
@@ -266,8 +279,9 @@ export default function AerospaceSim({ onComplete, initialLevel = 1 }: Aerospace
               min={45}
               max={89}
               value={pitchDeg}
+              aria-valuetext={`${pitchDeg} degrees`}
               onChange={(e) => { setPitchDeg(Number(e.target.value)); setSubmitted(false); }}
-              className="w-full accent-sky-600"
+              className="w-full accent-sky-700"
             />
           </label>
         </div>
@@ -277,25 +291,26 @@ export default function AerospaceSim({ onComplete, initialLevel = 1 }: Aerospace
       <div className="lg:col-span-4 flex flex-col gap-5">
         <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
           <div className="flex items-center gap-2">
-            <Rocket className="w-4 h-4 text-sky-600" />
+            <Rocket className="w-4 h-4 text-sky-700" aria-hidden="true" />
             <h4 className="text-sm font-semibold text-slate-900">Nose Fairing & Envelope Limits</h4>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2" role="group" aria-label="Nose fairing selection">
             {FAIRINGS.map((f) => (
               <button
                 key={f.id}
                 type="button"
+                aria-pressed={fairingId === f.id}
                 onClick={() => { setFairingId(f.id); setSubmitted(false); }}
                 className={`w-full text-left px-3.5 py-2.5 rounded-lg border text-xs transition-colors ${
                   fairingId === f.id
-                    ? 'border-sky-600 bg-sky-50 text-slate-900 font-medium'
-                    : 'border-slate-200 hover:border-slate-300 text-slate-700'
+                    ? 'border-sky-700 bg-sky-50 text-slate-900 font-medium'
+                    : 'border-slate-200 hover:border-slate-300 text-slate-800'
                 }`}
               >
                 <div className="flex justify-between">
                   <span>{f.label}</span>
-                  <span className="font-mono tabular-nums text-slate-500">Cd {f.cd}</span>
+                  <span className="font-mono tabular-nums text-slate-600">Cd {f.cd}</span>
                 </div>
               </button>
             ))}
@@ -304,20 +319,20 @@ export default function AerospaceSim({ onComplete, initialLevel = 1 }: Aerospace
           <div className="space-y-2 text-xs pt-2 border-t border-slate-100">
             <div className="flex justify-between">
               <span className="text-slate-600">Apogee Window</span>
-              <span className={`font-mono tabular-nums font-semibold ${flight.apogeeOk ? 'text-emerald-700' : 'text-slate-800'}`}>
-                {mission.targetApogeeMinKm}–{mission.targetApogeeMaxKm} km
+              <span className={`font-mono tabular-nums font-semibold ${flight.apogeeOk ? 'text-emerald-800' : 'text-slate-800'}`}>
+                {flight.apogeeOk ? 'PASS · ' : ''}{mission.targetApogeeMinKm}–{mission.targetApogeeMaxKm} km
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-600">Max Acceleration</span>
-              <span className={`font-mono tabular-nums font-semibold ${flight.gOk ? 'text-emerald-700' : 'text-rose-700'}`}>
-                ≤ {mission.maxGForce} G
+              <span className={`font-mono tabular-nums font-semibold ${flight.gOk ? 'text-emerald-800' : 'text-rose-800'}`}>
+                {flight.gOk ? 'PASS · ' : 'FAIL · '}≤ {mission.maxGForce} G
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-600">Max Dynamic Pressure</span>
-              <span className={`font-mono tabular-nums font-semibold ${flight.qOk ? 'text-emerald-700' : 'text-rose-700'}`}>
-                ≤ {mission.maxQLimitKpa} kPa
+              <span className={`font-mono tabular-nums font-semibold ${flight.qOk ? 'text-emerald-800' : 'text-rose-800'}`}>
+                {flight.qOk ? 'PASS · ' : 'FAIL · '}≤ {mission.maxQLimitKpa} kPa
               </span>
             </div>
           </div>
@@ -327,7 +342,7 @@ export default function AerospaceSim({ onComplete, initialLevel = 1 }: Aerospace
               <button
                 type="button"
                 onClick={handleLaunch}
-                className="flex-1 px-4 py-2.5 text-sm font-medium rounded-lg bg-sky-600 text-white hover:bg-sky-700 transition-colors whitespace-nowrap"
+                className="flex-1 px-4 py-2.5 text-sm font-medium rounded-lg bg-sky-700 text-white hover:bg-sky-800 transition-colors whitespace-nowrap"
               >
                 Simulate Launch
               </button>
@@ -335,49 +350,21 @@ export default function AerospaceSim({ onComplete, initialLevel = 1 }: Aerospace
                 type="button"
                 onClick={() => resetMission(missionIdx)}
                 aria-label="Reset mission"
-                className="p-2.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                className="p-2.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
               >
-                <RotateCcw className="w-4 h-4" />
+                <RotateCcw className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           ) : (
-            <div
-              className={`p-4 rounded-lg border ${
-                (lastScore ?? 0) >= 85 ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  {(lastScore ?? 0) >= 85 ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                  ) : (
-                    <AlertTriangle className="w-4 h-4 text-amber-700" />
-                  )}
-                  <span className="text-sm font-semibold text-slate-900">
-                    {(lastScore ?? 0) >= 85 ? 'PASS · Nominal Flight' : 'ADJUST · Off Corridor'}
-                  </span>
-                </div>
-                <span className="text-sm font-mono font-semibold tabular-nums">{lastScore}%</span>
-              </div>
-              <div className="mt-3 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSubmitted(false)}
-                  className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
-                >
-                  Re-Tune
-                </button>
-                {missionIdx < MISSIONS.length - 1 && (
-                  <button
-                    type="button"
-                    onClick={() => resetMission(missionIdx + 1)}
-                    className="px-3 py-1.5 text-xs font-medium rounded-md bg-slate-900 text-white hover:bg-slate-800"
-                  >
-                    Next Mission
-                  </button>
-                )}
-              </div>
-            </div>
+            <SimResultBanner
+              passed={(lastScore ?? 0) >= 85}
+              headline={(lastScore ?? 0) >= 85 ? 'PASS · Nominal Flight' : 'ADJUST · Off Corridor'}
+              score={lastScore ?? 0}
+              retryLabel="Re-Tune"
+              onRetry={() => setSubmitted(false)}
+              nextLabel={missionIdx < MISSIONS.length - 1 ? 'Next Mission' : undefined}
+              onNext={missionIdx < MISSIONS.length - 1 ? () => resetMission(missionIdx + 1) : undefined}
+            />
           )}
 
           <p className="pt-2 border-t border-slate-100 text-xs text-slate-600 leading-relaxed">

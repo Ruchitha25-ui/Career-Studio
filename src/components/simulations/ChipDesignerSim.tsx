@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Cpu, RotateCcw } from 'lucide-react';
+import { Cpu, RotateCcw } from 'lucide-react';
 import type { SimulationCompletionPayload } from '../../types/career';
+import SimResultBanner from './SimResultBanner';
 
 type GateType = 'AND' | 'OR' | 'XOR' | 'NAND' | 'NOR';
 
@@ -158,19 +159,20 @@ export default function ChipDesignerSim({ onComplete, initialLevel = 1 }: ChipDe
       <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div>
-            <p className="text-xs font-medium text-slate-500">CMOS Combinational Logic & Timing Workbench</p>
+            <p className="text-xs font-medium text-slate-600">CMOS Combinational Logic & Timing Workbench</p>
             <h3 className="text-lg font-semibold text-slate-900 mt-0.5">{block.title}</h3>
           </div>
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg" role="group" aria-label="Select logic block">
             {BLOCKS.map((b, idx) => (
               <button
                 key={b.level}
                 type="button"
+                aria-pressed={idx === blockIdx}
                 onClick={() => resetBlock(idx)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   idx === blockIdx
                     ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
                 Block {b.level}
@@ -183,57 +185,59 @@ export default function ChipDesignerSim({ onComplete, initialLevel = 1 }: ChipDe
 
         {/* Interactive Silicon Gate Routing Canvas */}
         <div className="workbench-grid border border-slate-200 rounded-xl p-5">
-          <div className="text-xs font-mono text-slate-600 mb-3">{block.signalNames}</div>
+          <div className="text-xs font-mono text-slate-700 mb-3">{block.signalNames}</div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
             {/* Gate 1 */}
             <div className="bg-white border border-slate-300 rounded-lg p-3.5">
-              <div className="text-xs font-medium text-slate-500 mb-2">
+              <div className="text-xs font-medium text-slate-600 mb-2">
                 Stage 1 · Gate 1 (Inputs A, B)
               </div>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Stage 1 Gate 1 type">
                 {GATE_OPTIONS.map((g) => (
                   <button
                     key={g}
                     type="button"
+                    aria-pressed={gate1 === g}
                     onClick={() => { setGate1(g); setSubmitted(false); }}
                     className={`py-1.5 text-xs font-mono font-semibold rounded border transition-colors ${
                       gate1 === g
-                        ? 'bg-sky-600 border-sky-600 text-white'
-                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-300'
+                        ? 'bg-sky-700 border-sky-700 text-white'
+                        : 'bg-slate-50 border-slate-300 text-slate-800 hover:border-slate-400'
                     }`}
                   >
                     {g}
                   </button>
                 ))}
               </div>
-              <div className="text-[11px] font-mono text-slate-500 mt-2 tabular-nums">
+              <div className="text-[11px] font-mono text-slate-600 mt-2 tabular-nums">
                 Delay: {GATE_DELAY_PS[gate1]} ps
               </div>
             </div>
 
             {/* Gate 2 */}
             <div className="bg-white border border-slate-300 rounded-lg p-3.5">
-              <div className="text-xs font-medium text-slate-500 mb-2">
+              <div className="text-xs font-medium text-slate-600 mb-2">
                 {block.level === 1 ? 'Stage 2 · Gate 2 (Stage1, A)' : 'Stage 1 · Gate 2 (Inputs A, B)'}
               </div>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Gate 2 type">
                 {GATE_OPTIONS.map((g) => (
                   <button
                     key={g}
                     type="button"
+                    aria-pressed={gate2 === g}
                     onClick={() => { setGate2(g); setSubmitted(false); }}
                     className={`py-1.5 text-xs font-mono font-semibold rounded border transition-colors ${
                       gate2 === g
-                        ? 'bg-sky-600 border-sky-600 text-white'
-                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-300'
+                        ? 'bg-sky-700 border-sky-700 text-white'
+                        : 'bg-slate-50 border-slate-300 text-slate-800 hover:border-slate-400'
                     }`}
                   >
                     {g}
                   </button>
                 ))}
               </div>
-              <div className="text-[11px] font-mono text-slate-500 mt-2 tabular-nums">
+              <div className="text-[11px] font-mono text-slate-600 mt-2 tabular-nums">
                 Delay: {GATE_DELAY_PS[gate2]} ps
               </div>
             </div>
@@ -241,36 +245,37 @@ export default function ChipDesignerSim({ onComplete, initialLevel = 1 }: ChipDe
             {/* Gate 3 (Level 2 & 3) or Timing Summary (Level 1) */}
             {block.level > 1 ? (
               <div className="bg-white border border-slate-300 rounded-lg p-3.5">
-                <div className="text-xs font-medium text-slate-500 mb-2">
+                <div className="text-xs font-medium text-slate-600 mb-2">
                   Stage 2 · Gate 3 (Output)
                 </div>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Stage 2 Gate 3 type">
                   {GATE_OPTIONS.map((g) => (
                     <button
                       key={g}
                       type="button"
+                      aria-pressed={gate3 === g}
                       onClick={() => { setGate3(g); setSubmitted(false); }}
                       className={`py-1.5 text-xs font-mono font-semibold rounded border transition-colors ${
                         gate3 === g
-                          ? 'bg-sky-600 border-sky-600 text-white'
-                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-300'
+                          ? 'bg-sky-700 border-sky-700 text-white'
+                          : 'bg-slate-50 border-slate-300 text-slate-800 hover:border-slate-400'
                       }`}
                     >
                       {g}
                     </button>
                   ))}
                 </div>
-                <div className="text-[11px] font-mono text-slate-500 mt-2 tabular-nums">
+                <div className="text-[11px] font-mono text-slate-600 mt-2 tabular-nums">
                   Delay: {GATE_DELAY_PS[gate3]} ps
                 </div>
               </div>
             ) : (
               <div className="bg-slate-900 text-white rounded-lg p-4 border border-slate-800">
-                <div className="text-xs text-slate-400">Critical Path Delay</div>
-                <div className={`text-xl font-mono font-semibold tabular-nums mt-1 ${evaluation.timingOk ? 'text-emerald-400' : 'text-amber-400'}`}>
+                <div className="text-xs text-slate-300">Critical Path Delay</div>
+                <div className={`text-xl font-mono font-semibold tabular-nums mt-1 ${evaluation.timingOk ? 'text-emerald-400' : 'text-amber-300'}`}>
                   {evaluation.criticalDelayPs} ps
                 </div>
-                <div className="text-xs font-mono text-slate-400 mt-1 tabular-nums">
+                <div className="text-xs font-mono text-slate-300 mt-1 tabular-nums">
                   Clock Budget: ≤ {block.clockBudgetPs} ps
                 </div>
               </div>
@@ -284,7 +289,7 @@ export default function ChipDesignerSim({ onComplete, initialLevel = 1 }: ChipDe
         <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-sky-600" />
+              <Cpu className="w-4 h-4 text-sky-700" aria-hidden="true" />
               <h4 className="text-sm font-semibold text-slate-900">Truth Table Verification</h4>
             </div>
             <span className="text-xs font-mono tabular-nums text-slate-600">
@@ -294,12 +299,16 @@ export default function ChipDesignerSim({ onComplete, initialLevel = 1 }: ChipDe
 
           <div className="border border-slate-200 rounded-lg overflow-hidden">
             <table className="w-full text-center text-xs font-mono tabular-nums">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <caption className="sr-only">
+                Boolean truth table comparing target outputs with your circuit outputs
+              </caption>
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700">
                 <tr>
-                  <th className="py-2">A</th>
-                  <th className="py-2">B</th>
-                  <th className="py-2">Target</th>
-                  <th className="py-2">Your Out</th>
+                  <th scope="col" className="py-2">A</th>
+                  <th scope="col" className="py-2">B</th>
+                  <th scope="col" className="py-2">Target</th>
+                  <th scope="col" className="py-2">Your Out</th>
+                  <th scope="col" className="py-2">Check</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -308,8 +317,11 @@ export default function ChipDesignerSim({ onComplete, initialLevel = 1 }: ChipDe
                     <td className="py-2">{r.a}</td>
                     <td className="py-2">{r.b}</td>
                     <td className="py-2 font-semibold">{r.expected}</td>
-                    <td className={`py-2 font-semibold ${r.match ? 'text-emerald-700' : 'text-rose-700'}`}>
+                    <td className={`py-2 font-semibold ${r.match ? 'text-emerald-800' : 'text-rose-800'}`}>
                       {r.out}
+                    </td>
+                    <td className={`py-2 font-semibold ${r.match ? 'text-emerald-800' : 'text-rose-800'}`}>
+                      {r.match ? '✓ Match' : '✕ Diff'}
                     </td>
                   </tr>
                 ))}
@@ -319,7 +331,7 @@ export default function ChipDesignerSim({ onComplete, initialLevel = 1 }: ChipDe
 
           <div className="flex items-center justify-between text-xs py-2 border-t border-b border-slate-100">
             <span className="text-slate-600">Signal Time (Critical Delay)</span>
-            <span className={`font-mono tabular-nums font-semibold ${evaluation.timingOk ? 'text-emerald-700' : 'text-amber-700'}`}>
+            <span className={`font-mono tabular-nums font-semibold ${evaluation.timingOk ? 'text-emerald-800' : 'text-amber-800'}`}>
               {evaluation.criticalDelayPs} ps / ≤ {block.clockBudgetPs} ps
             </span>
           </div>
@@ -329,7 +341,7 @@ export default function ChipDesignerSim({ onComplete, initialLevel = 1 }: ChipDe
               <button
                 type="button"
                 onClick={handleTapeOut}
-                className="flex-1 px-4 py-2.5 text-sm font-medium rounded-lg bg-sky-600 text-white hover:bg-sky-700 transition-colors whitespace-nowrap"
+                className="flex-1 px-4 py-2.5 text-sm font-medium rounded-lg bg-sky-700 text-white hover:bg-sky-800 transition-colors whitespace-nowrap"
               >
                 Verify Silicon Timing
               </button>
@@ -337,53 +349,25 @@ export default function ChipDesignerSim({ onComplete, initialLevel = 1 }: ChipDe
                 type="button"
                 onClick={() => resetBlock(blockIdx)}
                 aria-label="Reset gates"
-                className="p-2.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                className="p-2.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
               >
-                <RotateCcw className="w-4 h-4" />
+                <RotateCcw className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           ) : (
-            <div
-              className={`p-4 rounded-lg border ${
+            <SimResultBanner
+              passed={evaluation.allMatched && evaluation.timingOk}
+              headline={
                 evaluation.allMatched && evaluation.timingOk
-                  ? 'bg-emerald-50 border-emerald-200'
-                  : 'bg-amber-50 border-amber-200'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  {evaluation.allMatched && evaluation.timingOk ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                  ) : (
-                    <AlertTriangle className="w-4 h-4 text-amber-700" />
-                  )}
-                  <span className="text-sm font-semibold text-slate-900">
-                    {evaluation.allMatched && evaluation.timingOk
-                      ? 'PASS · Ready for Tape-Out'
-                      : 'DEBUG · Check Logic or Delay'}
-                  </span>
-                </div>
-                <span className="text-sm font-mono font-semibold tabular-nums">{lastScore}%</span>
-              </div>
-              <div className="mt-3 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSubmitted(false)}
-                  className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
-                >
-                  Edit Gates
-                </button>
-                {blockIdx < BLOCKS.length - 1 && (
-                  <button
-                    type="button"
-                    onClick={() => resetBlock(blockIdx + 1)}
-                    className="px-3 py-1.5 text-xs font-medium rounded-md bg-slate-900 text-white hover:bg-slate-800"
-                  >
-                    Next Block
-                  </button>
-                )}
-              </div>
-            </div>
+                  ? 'PASS · Ready for Tape-Out'
+                  : 'DEBUG · Check Logic or Delay'
+              }
+              score={lastScore ?? 0}
+              retryLabel="Edit Gates"
+              onRetry={() => setSubmitted(false)}
+              nextLabel={blockIdx < BLOCKS.length - 1 ? 'Next Block' : undefined}
+              onNext={blockIdx < BLOCKS.length - 1 ? () => resetBlock(blockIdx + 1) : undefined}
+            />
           )}
 
           <p className="pt-1 text-xs text-slate-600 leading-relaxed">{block.subjectTakeaway}</p>

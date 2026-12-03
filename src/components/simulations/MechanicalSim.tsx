@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Cog, RotateCcw } from 'lucide-react';
+import { Cog, RotateCcw } from 'lucide-react';
 import type { SimulationCompletionPayload } from '../../types/career';
+import SimResultBanner from './SimResultBanner';
 
 interface GearboxSpec {
   level: number;
@@ -159,19 +160,20 @@ export default function MechanicalSim({ onComplete, initialLevel = 1 }: Mechanic
       <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div>
-            <p className="text-xs font-medium text-slate-500">2-Stage Compound Gear Train</p>
+            <p className="text-xs font-medium text-slate-600">2-Stage Compound Gear Train</p>
             <h3 className="text-lg font-semibold text-slate-900 mt-0.5">{spec.title}</h3>
           </div>
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg" role="group" aria-label="Select gearbox spec">
             {SPECS.map((s, idx) => (
               <button
                 key={s.level}
                 type="button"
+                aria-pressed={idx === specIdx}
                 onClick={() => resetSpec(idx)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   idx === specIdx
                     ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
                 Spec {s.level}
@@ -184,12 +186,21 @@ export default function MechanicalSim({ onComplete, initialLevel = 1 }: Mechanic
 
         {/* Visual Gear Schematic + Live Telemetry */}
         <div className="workbench-grid border border-slate-200 rounded-xl p-4">
-          <svg viewBox="0 0 540 160" className="w-full h-40" aria-label="Compound gear train diagram">
+          <svg
+            viewBox="0 0 540 160"
+            className="w-full h-40"
+            role="img"
+            aria-labelledby="mech-gear-title mech-gear-desc"
+          >
+            <title id="mech-gear-title">2-Stage Compound Gear Train Schematic</title>
+            <desc id="mech-gear-desc">
+              Input gear N1 has {n1} teeth at {spec.inputRpm} RPM, Stage 1 gear N2 has {n2} teeth, Stage 2 gear N3 has {n3} teeth, and output bull gear N4 has {n4} teeth. Total gear ratio is {physics.ratio} to 1, delivering {physics.outputTorque} Newton-meters at {physics.outputRpm} RPM.
+            </desc>
             <line x1="85" y1="80" x2="255" y2="80" stroke="#94A3B8" strokeWidth="4" />
             <line x1="255" y1="80" x2="435" y2="80" stroke="#94A3B8" strokeWidth="4" />
 
             {/* Gear 1 */}
-            <circle cx="85" cy="80" r={16 + n1 * 0.6} fill="#E0F2FE" stroke="#0284C7" strokeWidth="2.5" />
+            <circle cx="85" cy="80" r={16 + n1 * 0.6} fill="#E0F2FE" stroke="#0369A1" strokeWidth="2.5" />
             <text x="85" y="76" textAnchor="middle" className="fill-slate-900 text-[11px] font-mono font-semibold">
               N1: {n1}T
             </text>
@@ -216,26 +227,26 @@ export default function MechanicalSim({ onComplete, initialLevel = 1 }: Mechanic
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 pt-3 border-t border-slate-200">
             <div className="bg-white rounded-lg p-3 border border-slate-200">
-              <div className="text-xs text-slate-500">Gear Ratio (Multiplier)</div>
+              <div className="text-xs text-slate-600">Gear Ratio (Multiplier)</div>
               <div className="text-base font-mono font-semibold tabular-nums text-slate-900">
                 {physics.ratio} : 1
               </div>
             </div>
             <div className="bg-white rounded-lg p-3 border border-slate-200">
-              <div className="text-xs text-slate-500">Twisting Force (Torque)</div>
-              <div className={`text-base font-mono font-semibold tabular-nums ${physics.torqueOk ? 'text-emerald-700' : 'text-slate-900'}`}>
+              <div className="text-xs text-slate-600">Twisting Force (Torque)</div>
+              <div className={`text-base font-mono font-semibold tabular-nums ${physics.torqueOk ? 'text-emerald-800' : 'text-slate-900'}`}>
                 {physics.outputTorque} N·m
               </div>
             </div>
             <div className="bg-white rounded-lg p-3 border border-slate-200">
-              <div className="text-xs text-slate-500">Strength Margin</div>
-              <div className={`text-base font-mono font-semibold tabular-nums ${physics.safetyOk ? 'text-emerald-700' : 'text-rose-700'}`}>
+              <div className="text-xs text-slate-600">Strength Margin</div>
+              <div className={`text-base font-mono font-semibold tabular-nums ${physics.safetyOk ? 'text-emerald-800' : 'text-rose-800'}`}>
                 {physics.safetyFactor}×
               </div>
             </div>
             <div className="bg-white rounded-lg p-3 border border-slate-200">
-              <div className="text-xs text-slate-500">Casing Temp</div>
-              <div className={`text-base font-mono font-semibold tabular-nums ${physics.thermalOk ? 'text-emerald-700' : 'text-amber-700'}`}>
+              <div className="text-xs text-slate-600">Casing Temp</div>
+              <div className={`text-base font-mono font-semibold tabular-nums ${physics.thermalOk ? 'text-emerald-800' : 'text-amber-800'}`}>
                 {physics.tempC} °C
               </div>
             </div>
@@ -254,8 +265,9 @@ export default function MechanicalSim({ onComplete, initialLevel = 1 }: Mechanic
               min={10}
               max={30}
               value={n1}
+              aria-valuetext={`${n1} teeth`}
               onChange={(e) => { setN1(Number(e.target.value)); setSubmitted(false); }}
-              className="w-full accent-sky-600"
+              className="w-full accent-sky-700"
             />
           </label>
           <label className="block">
@@ -268,8 +280,9 @@ export default function MechanicalSim({ onComplete, initialLevel = 1 }: Mechanic
               min={20}
               max={60}
               value={n2}
+              aria-valuetext={`${n2} teeth`}
               onChange={(e) => { setN2(Number(e.target.value)); setSubmitted(false); }}
-              className="w-full accent-sky-600"
+              className="w-full accent-sky-700"
             />
           </label>
           <label className="block">
@@ -282,8 +295,9 @@ export default function MechanicalSim({ onComplete, initialLevel = 1 }: Mechanic
               min={10}
               max={30}
               value={n3}
+              aria-valuetext={`${n3} teeth`}
               onChange={(e) => { setN3(Number(e.target.value)); setSubmitted(false); }}
-              className="w-full accent-sky-600"
+              className="w-full accent-sky-700"
             />
           </label>
           <label className="block">
@@ -296,8 +310,9 @@ export default function MechanicalSim({ onComplete, initialLevel = 1 }: Mechanic
               min={24}
               max={72}
               value={n4}
+              aria-valuetext={`${n4} teeth`}
               onChange={(e) => { setN4(Number(e.target.value)); setSubmitted(false); }}
-              className="w-full accent-sky-600"
+              className="w-full accent-sky-700"
             />
           </label>
         </div>
@@ -307,25 +322,26 @@ export default function MechanicalSim({ onComplete, initialLevel = 1 }: Mechanic
       <div className="lg:col-span-4 flex flex-col gap-5">
         <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
           <div className="flex items-center gap-2">
-            <Cog className="w-4 h-4 text-sky-600" />
+            <Cog className="w-4 h-4 text-sky-700" aria-hidden="true" />
             <h4 className="text-sm font-semibold text-slate-900">Shaft Material & Spec Targets</h4>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2" role="group" aria-label="Shaft material selection">
             {ALLOYS.map((a) => (
               <button
                 key={a.id}
                 type="button"
+                aria-pressed={alloyId === a.id}
                 onClick={() => { setAlloyId(a.id); setSubmitted(false); }}
                 className={`w-full text-left px-3.5 py-2.5 rounded-lg border text-xs transition-colors ${
                   alloyId === a.id
-                    ? 'border-sky-600 bg-sky-50 text-slate-900 font-medium'
-                    : 'border-slate-200 hover:border-slate-300 text-slate-700'
+                    ? 'border-sky-700 bg-sky-50 text-slate-900 font-medium'
+                    : 'border-slate-200 hover:border-slate-300 text-slate-800'
                 }`}
               >
                 <div className="flex justify-between">
                   <span>{a.name}</span>
-                  <span className="font-mono tabular-nums text-slate-500">Yield {a.yieldLimitNm} N·m</span>
+                  <span className="font-mono tabular-nums text-slate-600">Yield {a.yieldLimitNm} N·m</span>
                 </div>
               </button>
             ))}
@@ -334,26 +350,26 @@ export default function MechanicalSim({ onComplete, initialLevel = 1 }: Mechanic
           <div className="space-y-2 text-xs pt-2 border-t border-slate-100">
             <div className="flex justify-between">
               <span className="text-slate-600">Target Output Torque</span>
-              <span className={`font-mono tabular-nums font-semibold ${physics.torqueOk ? 'text-emerald-700' : 'text-slate-800'}`}>
-                {spec.targetTorqueMin}–{spec.targetTorqueMax} N·m
+              <span className={`font-mono tabular-nums font-semibold ${physics.torqueOk ? 'text-emerald-800' : 'text-slate-800'}`}>
+                {physics.torqueOk ? 'PASS · ' : ''}{spec.targetTorqueMin}–{spec.targetTorqueMax} N·m
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-600">Target Output Speed</span>
-              <span className={`font-mono tabular-nums font-semibold ${physics.rpmOk ? 'text-emerald-700' : 'text-slate-800'}`}>
-                {spec.targetRpmMin}–{spec.targetRpmMax} RPM
+              <span className={`font-mono tabular-nums font-semibold ${physics.rpmOk ? 'text-emerald-800' : 'text-slate-800'}`}>
+                {physics.rpmOk ? 'PASS · ' : ''}{spec.targetRpmMin}–{spec.targetRpmMax} RPM
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-600">Minimum Safety Factor</span>
-              <span className={`font-mono tabular-nums font-semibold ${physics.safetyOk ? 'text-emerald-700' : 'text-rose-700'}`}>
-                ≥ 1.50×
+              <span className={`font-mono tabular-nums font-semibold ${physics.safetyOk ? 'text-emerald-800' : 'text-rose-800'}`}>
+                {physics.safetyOk ? 'PASS · ' : 'LOW · '}≥ 1.50×
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-600">Max Operating Temp</span>
-              <span className={`font-mono tabular-nums font-semibold ${physics.thermalOk ? 'text-emerald-700' : 'text-amber-700'}`}>
-                ≤ {spec.maxTempC} °C
+              <span className={`font-mono tabular-nums font-semibold ${physics.thermalOk ? 'text-emerald-800' : 'text-amber-800'}`}>
+                {physics.thermalOk ? 'PASS · ' : 'HOT · '}≤ {spec.maxTempC} °C
               </span>
             </div>
           </div>
@@ -363,7 +379,7 @@ export default function MechanicalSim({ onComplete, initialLevel = 1 }: Mechanic
               <button
                 type="button"
                 onClick={handleTestBench}
-                className="flex-1 px-4 py-2.5 text-sm font-medium rounded-lg bg-sky-600 text-white hover:bg-sky-700 transition-colors whitespace-nowrap"
+                className="flex-1 px-4 py-2.5 text-sm font-medium rounded-lg bg-sky-700 text-white hover:bg-sky-800 transition-colors whitespace-nowrap"
               >
                 Run Dynamometer Test
               </button>
@@ -371,49 +387,21 @@ export default function MechanicalSim({ onComplete, initialLevel = 1 }: Mechanic
                 type="button"
                 onClick={() => resetSpec(specIdx)}
                 aria-label="Reset gearbox"
-                className="p-2.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                className="p-2.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
               >
-                <RotateCcw className="w-4 h-4" />
+                <RotateCcw className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           ) : (
-            <div
-              className={`p-4 rounded-lg border ${
-                (lastScore ?? 0) >= 80 ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  {(lastScore ?? 0) >= 80 ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                  ) : (
-                    <AlertTriangle className="w-4 h-4 text-amber-700" />
-                  )}
-                  <span className="text-sm font-semibold text-slate-900">
-                    {(lastScore ?? 0) >= 80 ? 'PASS · Gearbox Verified' : 'TUNE · Outside Spec Window'}
-                  </span>
-                </div>
-                <span className="text-sm font-mono font-semibold tabular-nums">{lastScore}%</span>
-              </div>
-              <div className="mt-3 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSubmitted(false)}
-                  className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
-                >
-                  Adjust Gears
-                </button>
-                {specIdx < SPECS.length - 1 && (
-                  <button
-                    type="button"
-                    onClick={() => resetSpec(specIdx + 1)}
-                    className="px-3 py-1.5 text-xs font-medium rounded-md bg-slate-900 text-white hover:bg-slate-800"
-                  >
-                    Next Spec
-                  </button>
-                )}
-              </div>
-            </div>
+            <SimResultBanner
+              passed={(lastScore ?? 0) >= 80}
+              headline={(lastScore ?? 0) >= 80 ? 'PASS · Gearbox Verified' : 'TUNE · Outside Spec Window'}
+              score={lastScore ?? 0}
+              retryLabel="Adjust Gears"
+              onRetry={() => setSubmitted(false)}
+              nextLabel={specIdx < SPECS.length - 1 ? 'Next Spec' : undefined}
+              onNext={specIdx < SPECS.length - 1 ? () => resetSpec(specIdx + 1) : undefined}
+            />
           )}
 
           <p className="pt-3 border-t border-slate-100 text-xs text-slate-600 leading-relaxed">

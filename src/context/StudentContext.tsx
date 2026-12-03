@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type {
   CareerStat,
   SchoolSubject,
@@ -16,6 +16,7 @@ interface AuthResult {
 interface StudentContextValue {
   user: StudentProfile | null;
   isAuthenticated: boolean;
+  isHydrating: boolean;
   isSyncing: boolean;
   attempts: SimulationAttempt[];
   careerStats: Record<string, CareerStat>;
@@ -45,10 +46,14 @@ interface StudentContextValue {
   exportProgressJson: () => string;
 }
 
+const CSRF_HEADERS = {
+  'Content-Type': 'application/json',
+  'X-Requested-With': 'CareerStudio',
+} as const;
+
 const StudentContext = createContext<StudentContextValue | null>(null);
 
 export function StudentProvider({ children }: { children: React.ReactNode }) {
-  const [authToken, setAuthToken] = useState<string | null>(null);
   const [user, setUser] = useState<StudentProfile | null>(null);
   const [serverAttempts, setServerAttempts] = useState<SimulationAttempt[]>([]);
   const [serverStats, setServerStats] = useState<Record<string, CareerStat>>({});
@@ -59,7 +64,40 @@ export function StudentProvider({ children }: { children: React.ReactNode }) {
     'Mathematics',
   ]);
   const [guestGradeLevel, setGuestGradeLevel] = useState<string>('11');
+  const [isHydrating, setIsHydrating] = useState<boolean>(true);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
+
+  // Automatically restore signed HttpOnly session cookie on page load
+  useEffect(() => {
+    let cancelled = false;
+    async function restoreSession() {
+      try {
+        const res = await fetch('/api/me', {
+          method: 'GET',
+          credentials: 'include',
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          user?: StudentProfile;
+          attempts?: SimulationAttempt[];
+          careerStats?: Record<string, CareerStat>;
+        };
+        if (!cancelled && data.user) {
+          setUser(data.user);
+          setServerAttempts(data.attempts || []);
+          setServerStats(data.careerStats || {});
+        }
+      } catch {
+        // Stay in guest mode if offline or unauthenticated
+      } finally {
+        if (!cancelled) setIsHydrating(false);
+      }
+    }
+    restoreSession();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const attempts = user ? serverAttempts : guestAttempts;
   const careerStats = useMemo(() => {
@@ -71,25 +109,20 @@ export function StudentProvider({ children }: { children: React.ReactNode }) {
     setGuestFavoriteSubjects(subjects);
   }, []);
 
-  const syncGuestToServer = useCallback(
-    async (token: string, pendingGuest: SimulationAttempt[]) => {
-      if (pendingGuest.length === 0) return null;
-      const res = await fetch('/api/attempts/sync-guest', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ attempts: pendingGuest }),
-      });
-      if (!res.ok) return null;
-      return (await res.json()) as {
-        attempts: SimulationAttempt[];
-        careerStats: Record<string, CareerStat>;
-      };
-    },
-    []
-  );
+  const syncGuestToServer = useCallback(async (pendingGuest: SimulationAttempt[]) => {
+    if (pendingGuest.length === 0) return null;
+    const res = await fetch('/api/attempts/sync-guest', {
+      method: 'POST',
+      credentials: 'include',
+      headers: CSRF_HEADERS,
+      body: JSON.stringify({ attempts: pendingGuest }),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as {
+      attempts: SimulationAttempt[];
+      careerStats: Record<string, CareerStat>;
+    };
+  }, []);
 
   const registerAccount: StudentContextValue['registerAccount'] = useCallback(
     async (input) => {
@@ -97,24 +130,24 @@ export function StudentProvider({ children }: { children: React.ReactNode }) {
       try {
         const res = await fetch('/api/auth/register', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          headers: CSRF_HEADERS,
           body: JSON.stringify(input),
         });
         const data = (await res.json()) as {
           error?: string;
-          token?: string;
           user?: StudentProfile;
           attempts?: SimulationAttempt[];
           careerStats?: Record<string, CareerStat>;
         };
-        if (!res.ok || !data.token || !data.user) {
+        if (!res.ok || !data.user) {
           return { ok: false, error: data.error || 'Could not create account.' };
         }
 
         let finalAttempts = data.attempts || [];
         let finalStats = data.careerStats || {};
         if (guestAttempts.length > 0) {
-          const synced = await syncGuestToServer(data.token, guestAttempts);
+          const synced = await syncGuestToServer(guestAttempts);
           if (synced) {
             finalAttempts = synced.attempts;
             finalStats = synced.careerStats;
@@ -122,7 +155,6 @@ export function StudentProvider({ children }: { children: React.ReactNode }) {
           }
         }
 
-        setAuthToken(data.token);
         setUser(data.user);
         setServerAttempts(finalAttempts);
         setServerStats(finalStats);
@@ -142,24 +174,24 @@ export function StudentProvider({ children }: { children: React.ReactNode }) {
       try {
         const res = await fetch('/api/auth/login', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          headers: CSRF_HEADERS,
           body: JSON.stringify({ identifier, password }),
         });
         const data = (await res.json()) as {
           error?: string;
-          token?: string;
           user?: StudentProfile;
           attempts?: SimulationAttempt[];
           careerStats?: Record<string, CareerStat>;
         };
-        if (!res.ok || !data.token || !data.user) {
+        if (!res.ok || !data.user) {
           return { ok: false, error: data.error || 'Invalid credentials.' };
         }
 
         let finalAttempts = data.attempts || [];
         let finalStats = data.careerStats || {};
         if (guestAttempts.length > 0) {
-          const synced = await syncGuestToServer(data.token, guestAttempts);
+          const synced = await syncGuestToServer(guestAttempts);
           if (synced) {
             finalAttempts = synced.attempts;
             finalStats = synced.careerStats;
@@ -167,7 +199,6 @@ export function StudentProvider({ children }: { children: React.ReactNode }) {
           }
         }
 
-        setAuthToken(data.token);
         setUser(data.user);
         setServerAttempts(finalAttempts);
         setServerStats(finalStats);
@@ -182,25 +213,23 @@ export function StudentProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logoutAccount = useCallback(async () => {
-    if (authToken) {
-      try {
-        await fetch('/api/auth/logout', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${authToken}` },
-        });
-      } catch {
-        // Best-effort token revocation
-      }
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+        headers: CSRF_HEADERS,
+      });
+    } catch {
+      // Best-effort cookie clear
     }
-    setAuthToken(null);
     setUser(null);
     setServerAttempts([]);
     setServerStats({});
-  }, [authToken]);
+  }, []);
 
   const updateProfile: StudentContextValue['updateProfile'] = useCallback(
     async (input) => {
-      if (!authToken || !user) {
+      if (!user) {
         if (input.gradeLevel) setGuestGradeLevel(input.gradeLevel);
         if (input.favoriteSubjects) setGuestFavoriteSubjects(input.favoriteSubjects);
         return { ok: true };
@@ -209,10 +238,8 @@ export function StudentProvider({ children }: { children: React.ReactNode }) {
       try {
         const res = await fetch('/api/me/profile', {
           method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${authToken}`,
-          },
+          credentials: 'include',
+          headers: CSRF_HEADERS,
           body: JSON.stringify(input),
         });
         const data = (await res.json()) as { user?: StudentProfile; error?: string };
@@ -227,20 +254,18 @@ export function StudentProvider({ children }: { children: React.ReactNode }) {
         setIsSyncing(false);
       }
     },
-    [authToken, user]
+    [user]
   );
 
   const recordSimulationAttempt: StudentContextValue['recordSimulationAttempt'] = useCallback(
     async (payload, interestRating) => {
-      if (authToken && user) {
+      if (user) {
         setIsSyncing(true);
         try {
           const res = await fetch('/api/attempts', {
             method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${authToken}`,
-            },
+            credentials: 'include',
+            headers: CSRF_HEADERS,
             body: JSON.stringify({
               ...payload,
               interestRating,
@@ -256,7 +281,7 @@ export function StudentProvider({ children }: { children: React.ReactNode }) {
             return { savedToCloud: true };
           }
         } catch {
-          // Fall back to local guest list if transient offline error
+          // Fall back to guest state if offline
         } finally {
           setIsSyncing(false);
         }
@@ -276,7 +301,7 @@ export function StudentProvider({ children }: { children: React.ReactNode }) {
       setGuestAttempts((prev) => [...prev, localAttempt]);
       return { savedToCloud: false };
     },
-    [authToken, user]
+    [user]
   );
 
   const importBackupAttempts: StudentContextValue['importBackupAttempts'] = useCallback(
@@ -296,8 +321,8 @@ export function StudentProvider({ children }: { children: React.ReactNode }) {
         if (valid.length === 0) {
           return { ok: false, count: 0, error: 'No valid simulation attempts found in file.' };
         }
-        if (authToken && user) {
-          const synced = await syncGuestToServer(authToken, valid);
+        if (user) {
+          const synced = await syncGuestToServer(valid);
           if (synced) {
             setServerAttempts(synced.attempts);
             setServerStats(synced.careerStats);
@@ -310,7 +335,7 @@ export function StudentProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, count: 0, error: 'Could not parse JSON backup file.' };
       }
     },
-    [authToken, user, syncGuestToServer]
+    [user, syncGuestToServer]
   );
 
   const exportProgressJson = useCallback(() => {
@@ -338,7 +363,8 @@ export function StudentProvider({ children }: { children: React.ReactNode }) {
 
   const value: StudentContextValue = {
     user,
-    isAuthenticated: Boolean(user && authToken),
+    isAuthenticated: Boolean(user),
+    isHydrating,
     isSyncing,
     attempts,
     careerStats,

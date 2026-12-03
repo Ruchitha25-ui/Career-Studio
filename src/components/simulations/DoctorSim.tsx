@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Activity, AlertTriangle, CheckCircle2, ClipboardCheck, FlaskConical, HeartPulse, RotateCcw } from 'lucide-react';
+import { Activity, ClipboardCheck, FlaskConical, HeartPulse, RotateCcw } from 'lucide-react';
 import type { SimulationCompletionPayload } from '../../types/career';
+import SimResultBanner from './SimResultBanner';
 
 interface DiagnosticTest {
   id: string;
@@ -311,23 +312,24 @@ export default function DoctorSim({ onComplete, initialLevel = 1 }: DoctorSimPro
         <div className="bg-white border border-slate-200 rounded-xl p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
             <div>
-              <p className="text-xs font-medium text-slate-500">
+              <p className="text-xs font-medium text-slate-600">
                 {activeCase.patientInfo}
               </p>
               <h3 className="text-lg font-semibold text-slate-900 mt-0.5">
                 {activeCase.title}
               </h3>
             </div>
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg" role="group" aria-label="Select patient case">
               {CASES.map((c, idx) => (
                 <button
                   key={c.level}
                   type="button"
+                  aria-pressed={idx === caseIdx}
                   onClick={() => resetCase(idx)}
                   className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                     idx === caseIdx
                       ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
+                      : 'text-slate-700 hover:text-slate-900'
                   }`}
                 >
                   Case {c.level}
@@ -345,7 +347,7 @@ export default function DoctorSim({ onComplete, initialLevel = 1 }: DoctorSimPro
           <div className="mt-4 bg-slate-900 text-slate-100 rounded-lg p-4 border border-slate-800">
             <div className="flex items-center justify-between gap-4 mb-3">
               <div className="flex items-center gap-2 text-xs font-medium text-slate-300">
-                <HeartPulse className="w-4 h-4 text-sky-400" />
+                <HeartPulse className="w-4 h-4 text-sky-400" aria-hidden="true" />
                 <span>Live Telemetry Strip</span>
               </div>
               <span className="text-xs font-mono text-emerald-400">
@@ -355,7 +357,21 @@ export default function DoctorSim({ onComplete, initialLevel = 1 }: DoctorSimPro
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
               <div className="md:col-span-6 bg-slate-950 rounded-md p-3 border border-slate-800">
-                <svg viewBox="0 0 280 65" className="w-full h-16" aria-label="Patient ECG trace">
+                <svg
+                  viewBox="0 0 280 65"
+                  className="w-full h-16"
+                  role="img"
+                  aria-labelledby="doctor-ecg-title doctor-ecg-desc"
+                >
+                  <title id="doctor-ecg-title">Patient Lead II ECG Waveform</title>
+                  <desc id="doctor-ecg-desc">
+                    {activeCase.vitals.ecgPattern === 'peaked-t'
+                      ? 'Slowed conduction rhythm with tall peaked T-waves'
+                      : activeCase.vitals.ecgPattern === 'sinus-tachy'
+                      ? 'Rapid sinus tachycardia waveform'
+                      : 'Rapid tachycardia waveform paired with deep fast breathing'}
+                    . Heart rate {activeCase.vitals.hr} beats per minute, blood pressure {activeCase.vitals.bp}, oxygen saturation {activeCase.vitals.spo2} percent.
+                  </desc>
                   <path
                     d={ecgPath}
                     fill="none"
@@ -368,36 +384,36 @@ export default function DoctorSim({ onComplete, initialLevel = 1 }: DoctorSimPro
               </div>
               <div className="md:col-span-6 grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div>
-                  <div className="text-xs text-slate-400">Heart Rate</div>
+                  <div className="text-xs text-slate-300">Heart Rate</div>
                   <div className="text-lg font-mono font-semibold tabular-nums text-white">
-                    {activeCase.vitals.hr} <span className="text-xs font-normal text-slate-400">bpm</span>
+                    {activeCase.vitals.hr} <span className="text-xs font-normal text-slate-300">bpm</span>
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-slate-400">Blood Pressure</div>
+                  <div className="text-xs text-slate-300">Blood Pressure</div>
                   <div className="text-lg font-mono font-semibold tabular-nums text-white">
                     {activeCase.vitals.bp}
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-slate-400">Oxygen (SpO2)</div>
+                  <div className="text-xs text-slate-300">Oxygen (SpO2)</div>
                   <div
                     className={`text-lg font-mono font-semibold tabular-nums ${
-                      activeCase.vitals.spo2 < 92 ? 'text-amber-400' : 'text-emerald-400'
+                      activeCase.vitals.spo2 < 92 ? 'text-amber-300' : 'text-emerald-300'
                     }`}
                   >
-                    {activeCase.vitals.spo2}%
+                    {activeCase.vitals.spo2}% {activeCase.vitals.spo2 < 92 ? '(LOW)' : '(OK)'}
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-slate-400">Resp Rate</div>
-                  <div className="text-sm font-mono font-semibold tabular-nums text-slate-200">
+                  <div className="text-xs text-slate-300">Resp Rate</div>
+                  <div className="text-sm font-mono font-semibold tabular-nums text-slate-100">
                     {activeCase.vitals.respRate} /min
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-slate-400">Temp</div>
-                  <div className="text-sm font-mono font-semibold tabular-nums text-slate-200">
+                  <div className="text-xs text-slate-300">Temp</div>
+                  <div className="text-sm font-mono font-semibold tabular-nums text-slate-100">
                     {activeCase.vitals.tempC.toFixed(1)} °C
                   </div>
                 </div>
@@ -409,7 +425,7 @@ export default function DoctorSim({ onComplete, initialLevel = 1 }: DoctorSimPro
           <div className="mt-5">
             <div className="flex items-center justify-between gap-3 mb-2.5">
               <div className="flex items-center gap-2">
-                <FlaskConical className="w-4 h-4 text-sky-600" />
+                <FlaskConical className="w-4 h-4 text-sky-700" aria-hidden="true" />
                 <h4 className="text-sm font-semibold text-slate-900">
                   1. Order Diagnostic Tests
                 </h4>
@@ -427,13 +443,14 @@ export default function DoctorSim({ onComplete, initialLevel = 1 }: DoctorSimPro
                   <button
                     key={test.id}
                     type="button"
+                    aria-pressed={isOrdered}
                     disabled={disabled || submitted}
                     onClick={() => toggleTest(test.id)}
                     className={`text-left p-3.5 rounded-lg border transition-colors ${
                       isOrdered
-                        ? 'bg-sky-50 border-sky-300'
+                        ? 'bg-sky-50 border-sky-400'
                         : disabled
-                        ? 'bg-slate-50 border-slate-200 opacity-55 cursor-not-allowed'
+                        ? 'bg-slate-50 border-slate-200 opacity-60 cursor-not-allowed'
                         : 'bg-white border-slate-200 hover:border-slate-300'
                     }`}
                   >
@@ -441,7 +458,7 @@ export default function DoctorSim({ onComplete, initialLevel = 1 }: DoctorSimPro
                       <span className="text-sm font-medium text-slate-900">
                         {test.name}
                       </span>
-                      <span className="text-xs font-mono text-slate-500 whitespace-nowrap shrink-0">
+                      <span className="text-xs font-mono text-slate-600 whitespace-nowrap shrink-0">
                         {isOrdered ? 'Ordered' : 'Select'}
                       </span>
                     </div>
@@ -450,10 +467,10 @@ export default function DoctorSim({ onComplete, initialLevel = 1 }: DoctorSimPro
                         <p className="text-xs font-mono font-medium text-sky-900">
                           {test.resultLabel}
                         </p>
-                        <p className="text-xs text-slate-600 mt-1">{test.finding}</p>
+                        <p className="text-xs text-slate-700 mt-1">{test.finding}</p>
                       </div>
                     ) : (
-                      <p className="text-xs text-slate-500 mt-1">
+                      <p className="text-xs text-slate-600 mt-1">
                         Click to run diagnostic assay
                       </p>
                     )}
@@ -469,26 +486,27 @@ export default function DoctorSim({ onComplete, initialLevel = 1 }: DoctorSimPro
       <div className="lg:col-span-4 flex flex-col gap-5">
         <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
           <div className="flex items-center gap-2">
-            <ClipboardCheck className="w-4 h-4 text-sky-600" />
+            <ClipboardCheck className="w-4 h-4 text-sky-700" aria-hidden="true" />
             <h4 className="text-sm font-semibold text-slate-900">
               2. Clinical Diagnosis & Treatment
             </h4>
           </div>
 
-          <div className="space-y-2">
-            <label className="block text-xs font-medium text-slate-600">
+          <div className="space-y-2" role="group" aria-label="Primary Diagnosis">
+            <span className="block text-xs font-medium text-slate-700">
               Primary Diagnosis
-            </label>
+            </span>
             {activeCase.diagnosisOptions.map((opt) => (
               <button
                 key={opt.id}
                 type="button"
+                aria-pressed={selectedDiag === opt.id}
                 disabled={submitted}
                 onClick={() => setSelectedDiag(opt.id)}
                 className={`w-full text-left px-3.5 py-2.5 rounded-lg border text-sm transition-colors ${
                   selectedDiag === opt.id
-                    ? 'border-sky-600 bg-sky-50 text-slate-900 font-medium'
-                    : 'border-slate-200 hover:border-slate-300 text-slate-700'
+                    ? 'border-sky-700 bg-sky-50 text-slate-900 font-medium'
+                    : 'border-slate-200 hover:border-slate-300 text-slate-800'
                 }`}
               >
                 {opt.label}
@@ -496,20 +514,21 @@ export default function DoctorSim({ onComplete, initialLevel = 1 }: DoctorSimPro
             ))}
           </div>
 
-          <div className="space-y-2 pt-2 border-t border-slate-100">
-            <label className="block text-xs font-medium text-slate-600">
+          <div className="space-y-2 pt-2 border-t border-slate-100" role="group" aria-label="Treatment Protocol">
+            <span className="block text-xs font-medium text-slate-700">
               Treatment Protocol
-            </label>
+            </span>
             {activeCase.treatmentOptions.map((opt) => (
               <button
                 key={opt.id}
                 type="button"
+                aria-pressed={selectedTreat === opt.id}
                 disabled={submitted}
                 onClick={() => setSelectedTreat(opt.id)}
                 className={`w-full text-left px-3.5 py-2.5 rounded-lg border text-sm transition-colors ${
                   selectedTreat === opt.id
-                    ? 'border-sky-600 bg-sky-50 text-slate-900 font-medium'
-                    : 'border-slate-200 hover:border-slate-300 text-slate-700'
+                    ? 'border-sky-700 bg-sky-50 text-slate-900 font-medium'
+                    : 'border-slate-200 hover:border-slate-300 text-slate-800'
                 }`}
               >
                 {opt.label}
@@ -523,7 +542,7 @@ export default function DoctorSim({ onComplete, initialLevel = 1 }: DoctorSimPro
                 type="button"
                 disabled={!selectedDiag || !selectedTreat}
                 onClick={handleEvaluate}
-                className="flex-1 px-4 py-2.5 text-sm font-medium rounded-lg bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+                className="flex-1 px-4 py-2.5 text-sm font-medium rounded-lg bg-sky-700 text-white hover:bg-sky-800 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
               >
                 Confirm Diagnosis & Treat
               </button>
@@ -531,60 +550,26 @@ export default function DoctorSim({ onComplete, initialLevel = 1 }: DoctorSimPro
                 type="button"
                 onClick={() => resetCase(caseIdx)}
                 aria-label="Reset case"
-                className="p-2.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors"
+                className="p-2.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 transition-colors"
               >
-                <RotateCcw className="w-4 h-4" />
+                <RotateCcw className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           ) : (
-            <div
-              className={`p-4 rounded-lg border ${
-                diagCorrect && treatCorrect
-                  ? 'bg-emerald-50 border-emerald-200'
-                  : 'bg-amber-50 border-amber-200'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  {diagCorrect && treatCorrect ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                  ) : (
-                    <AlertTriangle className="w-4 h-4 text-amber-700" />
-                  )}
-                  <span className="text-sm font-semibold text-slate-900">
-                    {diagCorrect && treatCorrect ? 'PASS · Clinical Accuracy' : 'REVIEW · Check Findings'}
-                  </span>
-                </div>
-                <span className="text-sm font-mono font-semibold tabular-nums text-slate-900">
-                  {lastScore}%
-                </span>
-              </div>
-              <p className="text-xs text-slate-700 mt-2 leading-relaxed">
-                {activeCase.diagnosisOptions.find((d) => d.id === activeCase.correctDiagnosisId)?.rationale}
-              </p>
-              <div className="mt-3 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => resetCase(caseIdx)}
-                  className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 whitespace-nowrap"
-                >
-                  Retry Case
-                </button>
-                {caseIdx < CASES.length - 1 && (
-                  <button
-                    type="button"
-                    onClick={() => resetCase(caseIdx + 1)}
-                    className="px-3 py-1.5 text-xs font-medium rounded-md bg-slate-900 text-white hover:bg-slate-800 whitespace-nowrap"
-                  >
-                    Next Case
-                  </button>
-                )}
-              </div>
-            </div>
+            <SimResultBanner
+              passed={diagCorrect && treatCorrect}
+              headline={diagCorrect && treatCorrect ? 'PASS · Clinical Accuracy' : 'REVIEW · Check Findings'}
+              score={lastScore ?? 0}
+              explanation={activeCase.diagnosisOptions.find((d) => d.id === activeCase.correctDiagnosisId)?.rationale}
+              retryLabel="Retry Case"
+              onRetry={() => resetCase(caseIdx)}
+              nextLabel={caseIdx < CASES.length - 1 ? 'Next Case' : undefined}
+              onNext={caseIdx < CASES.length - 1 ? () => resetCase(caseIdx + 1) : undefined}
+            />
           )}
 
           <div className="pt-3 border-t border-slate-100 text-xs text-slate-600 flex items-start gap-2">
-            <Activity className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+            <Activity className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{activeCase.subjectTakeaway}</span>
           </div>
         </div>

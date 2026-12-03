@@ -1,19 +1,23 @@
-import { useState } from 'react';
-import { ArrowLeft, BookOpen, CheckCircle2, ChevronDown, ChevronUp, Star, UserCheck } from 'lucide-react';
-import type { CareerDefinition, SimulationCompletionPayload } from '../types/career';
+import React, { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ChevronDown, ChevronUp, Star, UserCheck } from 'lucide-react';
+import type { CareerDefinition, CareerId, SimulationCompletionPayload } from '../types/career';
+import { useAccessibility } from '../context/AccessibilityContext';
 import { useStudent } from '../context/StudentContext';
-import DoctorSim from './simulations/DoctorSim';
-import ArchitectSim from './simulations/ArchitectSim';
-import SoftwareSim from './simulations/SoftwareSim';
-import MechanicalSim from './simulations/MechanicalSim';
-import ElectricianSim from './simulations/ElectricianSim';
-import ChipDesignerSim from './simulations/ChipDesignerSim';
-import AerospaceSim from './simulations/AerospaceSim';
-import BiotechSim from './simulations/BiotechSim';
+import { computeCareerMatches } from '../utils/alignment';
+
+const DoctorSim = lazy(() => import('./simulations/DoctorSim'));
+const ArchitectSim = lazy(() => import('./simulations/ArchitectSim'));
+const SoftwareSim = lazy(() => import('./simulations/SoftwareSim'));
+const MechanicalSim = lazy(() => import('./simulations/MechanicalSim'));
+const ElectricianSim = lazy(() => import('./simulations/ElectricianSim'));
+const ChipDesignerSim = lazy(() => import('./simulations/ChipDesignerSim'));
+const AerospaceSim = lazy(() => import('./simulations/AerospaceSim'));
+const BiotechSim = lazy(() => import('./simulations/BiotechSim'));
 
 interface SimulationStudioProps {
   career: CareerDefinition;
   onBack: () => void;
+  onSelectCareer: (careerId: CareerId) => void;
   onOpenAccount: () => void;
   onOpenDashboard: () => void;
 }
@@ -21,21 +25,32 @@ interface SimulationStudioProps {
 export default function SimulationStudio({
   career,
   onBack,
+  onSelectCareer,
   onOpenAccount,
   onOpenDashboard,
 }: SimulationStudioProps) {
-  const { careerStats, isAuthenticated, recordSimulationAttempt } = useStudent();
+  const { user, attempts, careerStats, guestFavoriteSubjects, isAuthenticated, recordSimulationAttempt } =
+    useStudent();
+  const { announce } = useAccessibility();
   const [showSubjects, setShowSubjects] = useState(false);
   const [pendingCompletion, setPendingCompletion] = useState<SimulationCompletionPayload | null>(null);
   const [interestRating, setInterestRating] = useState<number>(4);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved-cloud' | 'saved-guest'>('idle');
+  const starRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const stat = careerStats[career.id];
   const initialLevel = stat?.unlockedLevel ?? 1;
+  const favoriteSubjects = user?.favoriteSubjects ?? guestFavoriteSubjects;
+
+  const nextRecommended = useMemo(() => {
+    const matches = computeCareerMatches(attempts, careerStats, favoriteSubjects);
+    return matches.find((m) => m.career.id !== career.id && !m.attempted) || matches.find((m) => m.career.id !== career.id);
+  }, [attempts, careerStats, favoriteSubjects, career.id]);
 
   const handleComplete = (payload: SimulationCompletionPayload) => {
     setPendingCompletion(payload);
     setSaveState('idle');
+    announce(`${career.title} lab completed with score ${payload.proficiencyScore} percent`);
   };
 
   const handleSaveResult = async () => {
@@ -43,6 +58,29 @@ export default function SimulationStudio({
     setSaveState('saving');
     const result = await recordSimulationAttempt(pendingCompletion, interestRating);
     setSaveState(result.savedToCloud ? 'saved-cloud' : 'saved-guest');
+    announce(
+      result.savedToCloud
+        ? 'Lab score and rating saved to your student account'
+        : 'Lab score and rating saved to your session'
+    );
+  };
+
+  const handleStarKeyDown = (e: React.KeyboardEvent, star: number) => {
+    let nextStar: number | null = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+      nextStar = Math.min(5, star + 1);
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+      nextStar = Math.max(1, star - 1);
+    } else if (e.key === 'Home') {
+      nextStar = 1;
+    } else if (e.key === 'End') {
+      nextStar = 5;
+    }
+    if (nextStar !== null) {
+      e.preventDefault();
+      setInterestRating(nextStar);
+      starRefs.current[nextStar - 1]?.focus();
+    }
   };
 
   const renderSimulation = () => {
@@ -74,20 +112,20 @@ export default function SimulationStudio({
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             Back to Careers
           </button>
           <div>
-            <div className="flex items-center gap-2 text-xs text-slate-500">
+            <div className="flex items-center gap-2 text-xs text-slate-600">
               <span>{career.category}</span>
               <span aria-hidden="true">·</span>
               <span>Uses {career.primarySubjects.join(' & ')}</span>
               {stat && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="font-mono tabular-nums text-slate-700">
+                  <span className="font-mono tabular-nums text-slate-800">
                     Best {stat.bestScore}%
                   </span>
                 </>
@@ -101,48 +139,60 @@ export default function SimulationStudio({
 
         <button
           type="button"
+          aria-expanded={showSubjects}
+          aria-controls="subject-bridge-panel"
           onClick={() => setShowSubjects((prev) => !prev)}
-          className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
         >
-          <BookOpen className="w-3.5 h-3.5 text-sky-600" />
+          <BookOpen className="w-3.5 h-3.5 text-sky-700" aria-hidden="true" />
           <span>School Subjects Used Here</span>
-          {showSubjects ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          {showSubjects ? (
+            <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+          )}
         </button>
       </div>
 
       {/* Always-Visible 3-Step Visual Quick Guide */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4">
-        <div className="text-xs font-semibold text-slate-800 mb-3">
+      <section aria-label="Simulation instructions" className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="text-xs font-semibold text-slate-900 mb-3">
           How to Play This Lab in 3 Steps:
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {career.quickSteps.map((stepText, idx) => (
             <div key={idx} className="flex items-start gap-3">
-              <span className="w-6 h-6 rounded-full bg-sky-600 text-white text-xs font-mono font-bold flex items-center justify-center shrink-0">
+              <span
+                aria-hidden="true"
+                className="w-6 h-6 rounded-full bg-sky-700 text-white text-xs font-mono font-bold flex items-center justify-center shrink-0"
+              >
                 {idx + 1}
               </span>
-              <p className="text-xs text-slate-700 leading-relaxed">{stepText}</p>
+              <p className="text-xs text-slate-700 leading-relaxed">
+                <span className="sr-only">Step {idx + 1}: </span>
+                {stepText}
+              </p>
             </div>
           ))}
         </div>
-      </div>
+      </section>
 
       {/* Collapsible Grades 9-12 Subject Bridge Drawer */}
       {showSubjects && (
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <div id="subject-bridge-panel" className="bg-white border border-slate-200 rounded-xl p-5">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {career.subjectConnections.map((conn) => (
               <div key={conn.topic} className="space-y-1.5">
-                <div className="text-xs font-medium text-sky-700">
+                <div className="text-xs font-medium text-sky-800">
                   {conn.subject} · {conn.gradeTag}
                 </div>
                 <h2 className="text-sm font-semibold text-slate-900">{conn.topic}</h2>
-                <p className="text-xs text-slate-600 leading-relaxed">{conn.howUsedOnJob}</p>
-                <div className="pt-1 text-xs font-mono text-slate-800">{conn.formulaOrConcept}</div>
+                <p className="text-xs text-slate-700 leading-relaxed">{conn.howUsedOnJob}</p>
+                <div className="pt-1 text-xs font-mono text-slate-900">{conn.formulaOrConcept}</div>
               </div>
             ))}
             <div className="space-y-1.5 md:border-l md:border-slate-100 md:pl-5">
-              <div className="text-xs font-medium text-slate-500">What This Job Does Daily</div>
+              <div className="text-xs font-medium text-slate-600">What This Job Does Daily</div>
               <ul className="space-y-1.5 text-xs text-slate-700">
                 {career.dailyTasks.map((task) => (
                   <li key={task} className="leading-relaxed">
@@ -157,11 +207,15 @@ export default function SimulationStudio({
 
       {/* Post-Simulation Interest & Save Bar */}
       {pendingCompletion && (
-        <div className="bg-white border border-sky-200 rounded-xl p-5">
+        <div
+          role="status"
+          aria-live="polite"
+          className="bg-white border border-sky-300 rounded-xl p-5"
+        >
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2 text-xs font-semibold text-sky-700">
-                <CheckCircle2 className="w-4 h-4" />
+              <div className="flex items-center gap-2 text-xs font-semibold text-sky-800">
+                <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                 <span>Lab Completed · Score {pendingCompletion.proficiencyScore}%</span>
               </div>
               <h3 className="text-base font-semibold text-slate-900 mt-1">
@@ -174,23 +228,34 @@ export default function SimulationStudio({
 
             {saveState === 'idle' || saveState === 'saving' ? (
               <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-1" role="group" aria-label="Interest rating">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <button
-                      key={star}
-                      type="button"
-                      onClick={() => setInterestRating(star)}
-                      className={`p-2 rounded-lg border transition-colors ${
-                        star <= interestRating
-                          ? 'bg-amber-50 border-amber-300 text-amber-600'
-                          : 'bg-white border-slate-200 text-slate-300 hover:text-slate-400'
-                      }`}
-                      aria-label={`Rate interest ${star} out of 5`}
-                    >
-                      <Star className="w-4 h-4 fill-current" />
-                    </button>
-                  ))}
-                  <span className="ml-2 text-xs font-mono tabular-nums text-slate-700">
+                <div className="flex items-center gap-1" role="radiogroup" aria-label="Enjoyment rating out of 5">
+                  {[1, 2, 3, 4, 5].map((star) => {
+                    const checked = star === interestRating;
+                    const filled = star <= interestRating;
+                    return (
+                      <button
+                        key={star}
+                        ref={(el) => {
+                          starRefs.current[star - 1] = el;
+                        }}
+                        type="button"
+                        role="radio"
+                        tabIndex={checked ? 0 : -1}
+                        aria-checked={checked}
+                        onKeyDown={(e) => handleStarKeyDown(e, star)}
+                        onClick={() => setInterestRating(star)}
+                        className={`p-2 rounded-lg border transition-colors ${
+                          filled
+                            ? 'bg-amber-50 border-amber-500 text-amber-800'
+                            : 'bg-white border-slate-300 text-slate-600 hover:text-slate-800'
+                        }`}
+                        aria-label={`Rate enjoyment ${star} out of 5`}
+                      >
+                        <Star className={`w-4 h-4 ${filled ? 'fill-current' : ''}`} aria-hidden="true" />
+                      </button>
+                    );
+                  })}
+                  <span className="ml-2 text-xs font-mono tabular-nums text-slate-800">
                     {interestRating}/5
                   </span>
                 </div>
@@ -199,7 +264,7 @@ export default function SimulationStudio({
                   type="button"
                   disabled={saveState === 'saving'}
                   onClick={handleSaveResult}
-                  className="px-4 py-2 text-xs font-medium rounded-lg bg-sky-600 text-white hover:bg-sky-700 transition-colors whitespace-nowrap"
+                  className="px-4 py-2 text-xs font-medium rounded-lg bg-sky-700 text-white hover:bg-sky-800 transition-colors whitespace-nowrap"
                 >
                   {saveState === 'saving'
                     ? 'Saving...'
@@ -209,8 +274,8 @@ export default function SimulationStudio({
                 </button>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="text-xs font-medium text-emerald-700">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="text-xs font-medium text-emerald-800">
                   {saveState === 'saved-cloud'
                     ? 'Saved and linked to your student account.'
                     : 'Saved to this session.'}
@@ -221,25 +286,51 @@ export default function SimulationStudio({
                     onClick={onOpenAccount}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 text-white hover:bg-slate-800 whitespace-nowrap"
                   >
-                    <UserCheck className="w-3.5 h-3.5" />
+                    <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
                     Link Account to Keep Forever
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={onOpenDashboard}
-                  className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-800 hover:bg-slate-50 whitespace-nowrap"
+                  className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-900 hover:bg-slate-50 whitespace-nowrap"
                 >
                   See My Progress & Match
                 </button>
+                {nextRecommended && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPendingCompletion(null);
+                      setSaveState('idle');
+                      onSelectCareer(nextRecommended.career.id);
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-sky-700 text-white hover:bg-sky-800 whitespace-nowrap"
+                  >
+                    <span>Try {nextRecommended.career.title} Next</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                )}
               </div>
             )}
           </div>
         </div>
       )}
 
-      {/* Active Interactive Simulation Stage */}
-      {renderSimulation()}
+      {/* Lazy-Loaded Interactive Simulation Stage */}
+      <Suspense
+        fallback={
+          <div
+            role="status"
+            aria-live="polite"
+            className="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-600"
+          >
+            Loading {career.title} workbench...
+          </div>
+        }
+      >
+        {renderSimulation()}
+      </Suspense>
     </div>
   );
 }
