@@ -1,0 +1,6 @@
+{
+  "name": "Career Studio",
+  "description": "Interactive career exploration workbench for Grades 9-12 students featuring 8 job simulations, school subject mappings, career alignment scoring, and a longitudinal progress dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
